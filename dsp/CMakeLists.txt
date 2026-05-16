@@ -19,16 +19,19 @@ target_compile_options(moire_dsp PRIVATE
 target_sources(moire_dsp
   PRIVATE
     src/wav_io.cpp
+    src/oscillator.cpp
 )
 target_sources(moire_dsp PRIVATE
   include/moire/version.hpp
   include/moire/wav_io.hpp
   include/moire/sine_table.hpp
+  include/moire/oscillator.hpp
 )
 set_source_files_properties(
   include/moire/version.hpp
   include/moire/wav_io.hpp
   include/moire/sine_table.hpp
+  include/moire/oscillator.hpp
   PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
