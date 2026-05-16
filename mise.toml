@@ -41,6 +41,11 @@ description = "Run DSP unit tests (CLI, no Xcode required)"
 depends = ["build"]
 run = "ctest --test-dir $MOIRE_BUILD_DIR --output-on-failure"
 
+[tasks.render]
+description = "Render a 1s sine WAV via the CLI tool (default 440Hz)"
+depends = ["build"]
+run = "$MOIRE_BUILD_DIR/moire_render /tmp/moire_sine440.wav 440 1.0"
+
 [tasks.clean]
 description = "Remove CMake build artifacts"
 run = "rm -rf $MOIRE_BUILD_DIR"

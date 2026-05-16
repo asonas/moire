@@ -35,5 +35,9 @@ set_source_files_properties(
   PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
+add_executable(moire_render tools/render_wav.cpp)
+target_link_libraries(moire_render PRIVATE moire_dsp)
+target_compile_options(moire_render PRIVATE -Wall -Wextra -Wpedantic)
+
 enable_testing()
 add_subdirectory(tests)
