@@ -5,7 +5,7 @@ iPad向け自作ウェーブテーブルシンセ。背景と設計判断は [ID
 ## Setup
 
 ```bash
-mise install      # cmake, ninja, python を導入
+mise install      # cmake, ninja, python, xcodegen を導入
 mise run doctor   # 必須ツール (Xcode 含む) のバージョン確認
 ```
 
@@ -28,10 +28,21 @@ mise run deps-py  # numpy, scipy を --user で導入
 
 エディタの clangd が C++20 を認識するには、最低 1 度 `mise run build` を実行して `build/compile_commands.json` を生成しておく必要があります。
 
+## Build & Run (iOS app)
+
+```bash
+mise run ios-gen    # XcodeGen で ios/Moire.xcodeproj を生成
+mise run ios-build  # iPad Air 11-inch (M4) シミュレータ向けにビルド
+mise run ios-test   # Swift 側ユニットテスト (SineGenerator)
+mise run ios-run    # Simulator を起動して Moire を立ち上げる
+```
+
+Simulator ウィンドウで Play ボタンをタップすると、Mac のスピーカーから 440Hz のサイン波が鳴ります。スライダーで周波数を変更できます。
+
 ## Status
 
 - [x] M0: 純粋C++ DSPコア + CLI (`docs/superpowers/plans/2026-05-16-moire-m0-dsp-core.md`)
-- [ ] M1: iOSアプリ骨格 (AVAudioEngineでサイン波)
+- [x] M1: iOSアプリ骨格 (AVAudioEngineでサイン波) (`docs/superpowers/plans/2026-05-16-moire-m1-ios-app-skeleton.md`)
 - [ ] M2: C++コアを iOS から呼ぶ (AUAudioUnit ブリッジ)
 - [ ] M3: CoreMIDI 入力
 - [ ] M4: ウェーブテーブル `.wav` 読み込み
