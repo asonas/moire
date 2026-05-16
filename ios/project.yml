@@ -1,0 +1,53 @@
+name: Moire
+options:
+  bundleIdPrefix: com.asonas
+  deploymentTarget:
+    iOS: '17.0'
+  developmentLanguage: en
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: '5.10'
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: 'YES'
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: 'YES'
+    GCC_TREAT_WARNINGS_AS_ERRORS: 'YES'
+
+targets:
+  Moire:
+    type: application
+    platform: iOS
+    sources:
+      - path: Moire
+    settings:
+      base:
+        INFOPLIST_FILE: Moire/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.asonas.moire
+        PRODUCT_NAME: Moire
+        TARGETED_DEVICE_FAMILY: '1,2'
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  MoireTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MoireTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asonas.moire.tests
+    dependencies:
+      - target: Moire
+
+schemes:
+  Moire:
+    build:
+      targets:
+        Moire: all
+        MoireTests: [test]
+    test:
+      targets:
+        - MoireTests
+    run:
+      executable: Moire
