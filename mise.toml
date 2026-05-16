@@ -2,6 +2,7 @@
 cmake = "3.30"
 ninja = "1.12"
 python = "3.12"
+xcodegen = "2.42"
 
 # clang-format は Homebrew (`brew install clang-format`) の系を使う想定。
 # mise で LLVM 全体を引くと重く、Xcode 同梱の clang とも食い合うため避ける。
