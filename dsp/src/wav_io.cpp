@@ -111,6 +111,12 @@ WavData read_wav_pcm16(std::string_view path) {
   const std::uint16_t bits = read_le_u16(header.data() + 34);
   if (bits != 16) return out;
 
+  // TODO(M4): The current implementation assumes the `data` chunk starts at
+  // byte 36, directly after the canonical 16-byte `fmt ` chunk. Real-world
+  // wavetable WAVs (Serum, Vital, Bitwig) often interleave `clm `, `LIST`,
+  // or `JUNK` chunks between `fmt ` and `data`. When we add wavetable file
+  // loading in M4, switch to a chunk-aware scanner that reads the `fmt `
+  // chunk size from offset 16 and then linearly searches for `data`.
   if (std::memcmp(header.data() + 36, "data", 4) != 0) return out;
   const std::uint32_t data_bytes = read_le_u32(header.data() + 40);
 
