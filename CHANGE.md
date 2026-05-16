@@ -1,0 +1,35 @@
+# CHANGE
+
+main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
+
+## M1: iOSアプリ骨格 (AVAudioEngineでサイン波)
+
+- 2026-05-16 merged from `feature/m1-ios-app-skeleton`
+- 計画: [docs/superpowers/plans/2026-05-16-moire-m1-ios-app-skeleton.md](docs/superpowers/plans/2026-05-16-moire-m1-ios-app-skeleton.md)
+
+変更点:
+
+- XcodeGen 経由でビルドできる iOS アプリ `Moire` を `ios/` 配下に追加 (bundle ID `com.asonas.moire`)
+- SwiftUI 単画面の Play/Stop ボタン + 周波数スライダー (110-1760Hz)
+- `AudioEngine` クラスが `AVAudioEngine` + `AVAudioSourceNode` + `AVAudioSession.playback` を所有
+- `SineGenerator` 値型を Swift で実装 (AVFoundation 非依存・テスト可能)。M2 で C++ DSP コア呼び出しに差し替える前提
+- `SineGeneratorTests` 4 件 (RMS / DC / ゼロクロス / setFrequency) を XCTest で追加
+- mise タスク `ios-gen` / `ios-build` / `ios-test` / `ios-run` で iOS ワークフローを再現可能化
+- iPad Air 11-inch (M4) シミュレータで 440Hz サイン波が鳴ることを実地確認済み
+
+## M0: 純粋C++ DSPコア + CLIテスト
+
+- 2026-05-16 merged from `feature/m0-dsp-core`
+- 計画: [docs/superpowers/plans/2026-05-16-moire-m0-dsp-core.md](docs/superpowers/plans/2026-05-16-moire-m0-dsp-core.md)
+
+変更点:
+
+- CMake + Ninja + C++20 でビルドする `moire_dsp` static library を `dsp/` 配下に追加
+- `WavetableOscillator` (`kFrameSize=2048`, `kMaxFrames=256`, 線形補間、RT 関数は `noexcept` 静的アサート付き)
+- 16-bit PCM WAV の読み書き (`write_wav_pcm16` / `read_wav_pcm16`、複数チャンク対応は M4 で対応予定 TODO 済み)
+- `generate_sine_table(n)` ヘッダオンリーヘルパ
+- doctest 経由のユニットテスト 8 件 / 600 assertions、`-Werror` 込みでクリーンビルド
+- CLI ツール `moire_render` がサイン波を WAV に書き出す
+- `scripts/analyze_spectrum.py` (numpy + scipy) で FFT ピークと 2 次高調波マージンを検証
+- mise タスク `doctor` / `configure` / `build` / `test` / `render` / `deps-py` / `spectrum` / `clean` / `format`
+- `.clangd` + `compile_commands.json` でエディタ LSP が C++20 を認識
