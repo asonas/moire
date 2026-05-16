@@ -39,6 +39,7 @@ targets:
         CLANG_CXX_LANGUAGE_STANDARD: c++20
         CLANG_CXX_LIBRARY: libc++
         GCC_C_LANGUAGE_STANDARD: gnu17
+        SWIFT_OBJC_BRIDGING_HEADER: Moire/Bridging/Moire-Bridging-Header.h
 
   MoireTests:
     type: bundle.unit-test
