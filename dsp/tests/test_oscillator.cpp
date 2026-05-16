@@ -32,3 +32,46 @@ TEST_CASE("WavetableOscillator: 440Hz sine at 48kHz has RMS ~0.707 and ~0 DC ove
   CHECK(std::abs(mean) < 1e-3);
   CHECK(rms == doctest::Approx(0.7071).epsilon(1e-3));
 }
+
+namespace {
+
+int count_zero_crossings(moire::WavetableOscillator& osc, int n) {
+  int crossings = 0;
+  float prev = osc.processSample();
+  for (int i = 1; i < n; ++i) {
+    float cur = osc.processSample();
+    if ((prev <= 0.0f && cur > 0.0f) || (prev >= 0.0f && cur < 0.0f)) {
+      ++crossings;
+    }
+    prev = cur;
+  }
+  return crossings;
+}
+
+}  // namespace
+
+TEST_CASE("WavetableOscillator: zero crossings reflect requested frequency") {
+  auto table = moire::generate_sine_table(moire::WavetableOscillator::kFrameSize);
+
+  SUBCASE("440 Hz -> ~880 crossings in 1s @ 48kHz") {
+    moire::WavetableOscillator osc;
+    osc.loadWavetable(table, 1);
+    osc.setSampleRate(48000.0);
+    osc.setFrequency(440.0);
+    osc.resetPhase();
+    const int xz = count_zero_crossings(osc, 48000);
+    CHECK(xz >= 878);
+    CHECK(xz <= 882);
+  }
+
+  SUBCASE("880 Hz -> ~1760 crossings in 1s @ 48kHz") {
+    moire::WavetableOscillator osc;
+    osc.loadWavetable(table, 1);
+    osc.setSampleRate(48000.0);
+    osc.setFrequency(880.0);
+    osc.resetPhase();
+    const int xz = count_zero_crossings(osc, 48000);
+    CHECK(xz >= 1758);
+    CHECK(xz <= 1762);
+  }
+}
