@@ -10,6 +10,7 @@ FetchContent_MakeAvailable(doctest)
 add_executable(moire_tests
   test_smoke.cpp
   test_wav_io.cpp
+  test_sine_table.cpp
 )
 target_link_libraries(moire_tests PRIVATE moire_dsp doctest::doctest)
 target_compile_options(moire_tests PRIVATE -Wall -Wextra -Wpedantic)

@@ -23,10 +23,12 @@ target_sources(moire_dsp
 target_sources(moire_dsp PRIVATE
   include/moire/version.hpp
   include/moire/wav_io.hpp
+  include/moire/sine_table.hpp
 )
 set_source_files_properties(
   include/moire/version.hpp
   include/moire/wav_io.hpp
+  include/moire/sine_table.hpp
   PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
