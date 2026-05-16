@@ -24,3 +24,4 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/dummy.cpp "namespace moire { void _dummy(
 target_sources(moire_dsp PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/dummy.cpp)
 
 enable_testing()
+add_subdirectory(tests)

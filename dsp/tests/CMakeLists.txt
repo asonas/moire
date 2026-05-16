@@ -1,0 +1,16 @@
+include(FetchContent)
+
+FetchContent_Declare(
+  doctest
+  GIT_REPOSITORY https://github.com/doctest/doctest.git
+  GIT_TAG        v2.4.11
+)
+FetchContent_MakeAvailable(doctest)
+
+add_executable(moire_tests
+  test_smoke.cpp
+)
+target_link_libraries(moire_tests PRIVATE moire_dsp doctest::doctest)
+target_compile_options(moire_tests PRIVATE -Wall -Wextra -Wpedantic)
+
+add_test(NAME moire_tests COMMAND moire_tests)
