@@ -56,6 +56,38 @@ description = "Render a 440Hz WAV and verify spectrum peak"
 depends = ["render"]
 run = "python scripts/analyze_spectrum.py /tmp/moire_sine440.wav --expected-hz 440"
 
+[tasks.ios-gen]
+description = "Generate ios/Moire.xcodeproj from XcodeGen spec"
+run = "xcodegen generate --spec ios/project.yml --project ios"
+
+[tasks.ios-build]
+description = "Build the Moire iOS app for the iPad Air 11-inch (M4) simulator"
+depends = ["ios-gen"]
+run = "xcodebuild -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M4)' -quiet build"
+
+[tasks.ios-test]
+description = "Run iOS unit tests on the iPad Air 11-inch (M4) simulator"
+depends = ["ios-gen"]
+run = "xcodebuild test -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M4)' -quiet"
+
+[tasks.ios-run]
+description = "Boot iPad simulator, install Moire, and launch it. Tap Play to hear the sine."
+depends = ["ios-build"]
+run = """
+set -e
+DEVICE="iPad Air 11-inch (M4)"
+BUNDLE_ID="com.asonas.moire"
+SIM_STATE=$(xcrun simctl list devices "$DEVICE" | grep "$DEVICE" | head -1 | sed -E 's/.*\\((Booted|Shutdown)\\).*/\\1/')
+if [ "$SIM_STATE" != "Booted" ]; then
+  xcrun simctl boot "$DEVICE"
+fi
+open -a Simulator
+APP_PATH=$(xcodebuild -project ios/Moire.xcodeproj -scheme Moire -destination "platform=iOS Simulator,name=$DEVICE" -showBuildSettings build 2>/dev/null | awk -F' = ' '/^[[:space:]]*BUILT_PRODUCTS_DIR / {bd=$2} /^[[:space:]]*WRAPPER_NAME / {wn=$2} END {print bd"/"wn}')
+xcrun simctl install "$DEVICE" "$APP_PATH"
+xcrun simctl launch "$DEVICE" "$BUNDLE_ID"
+echo "Launched $BUNDLE_ID on $DEVICE. Tap the Play button in the Simulator window to hear 440Hz."
+"""
+
 [tasks.clean]
 description = "Remove CMake build artifacts"
 run = "rm -rf $MOIRE_BUILD_DIR"
