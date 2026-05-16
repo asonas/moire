@@ -1,7 +1,6 @@
 #include <doctest/doctest.h>
 #include <moire/wav_io.hpp>
 
-#include <cstdio>
 #include <filesystem>
 #include <vector>
 
