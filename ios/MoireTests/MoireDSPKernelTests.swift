@@ -1,0 +1,88 @@
+import XCTest
+@testable import Moire
+
+final class MoireDSPKernelTests: XCTestCase {
+
+    private func renderBlock(_ kernel: MoireDSPKernel, frames: Int) -> [Float] {
+        var buffer = [Float](repeating: 0, count: frames)
+        buffer.withUnsafeMutableBufferPointer { ptr in
+            kernel.renderFrames(UInt32(frames), into: ptr.baseAddress!)
+        }
+        return buffer
+    }
+
+    func testRMSofUnitAmplitudeSineAt440HzOver1Second() {
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        kernel.setFrequency(440)
+        kernel.resetPhase()
+
+        let n = 48000
+        let samples = renderBlock(kernel, frames: n)
+        var sumSq: Double = 0
+        for s in samples {
+            sumSq += Double(s) * Double(s)
+        }
+        let rms = (sumSq / Double(n)).squareRoot()
+        XCTAssertEqual(rms, 0.7071, accuracy: 0.001)
+    }
+
+    func testMeanIsApproximatelyZero() {
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        kernel.setFrequency(440)
+        kernel.resetPhase()
+
+        let n = 48000
+        let samples = renderBlock(kernel, frames: n)
+        var sum: Double = 0
+        for s in samples { sum += Double(s) }
+        let mean = sum / Double(n)
+        XCTAssertLessThan(abs(mean), 1e-3)
+    }
+
+    func testZeroCrossingsAt440Hz() {
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        kernel.setFrequency(440)
+        kernel.resetPhase()
+
+        let n = 48000
+        let samples = renderBlock(kernel, frames: n)
+
+        var crossings = 0
+        var prev = samples[0]
+        for i in 1..<n {
+            let cur = samples[i]
+            if (prev <= 0 && cur > 0) || (prev >= 0 && cur < 0) {
+                crossings += 1
+            }
+            prev = cur
+        }
+        XCTAssertGreaterThanOrEqual(crossings, 878)
+        XCTAssertLessThanOrEqual(crossings, 882)
+    }
+
+    func testSetFrequencyChangesOutput() {
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        kernel.setFrequency(0)
+        kernel.resetPhase()
+
+        // 周波数 0 → 無音
+        let silent = renderBlock(kernel, frames: 100)
+        for s in silent {
+            XCTAssertEqual(s, 0.0)
+        }
+
+        // 周波数 440 に変えると非ゼロが出る
+        kernel.setFrequency(440)
+        kernel.resetPhase()
+        let after = renderBlock(kernel, frames: 8)
+        // 先頭は sin(0) = 0、2 サンプル目以降にゼロでない値が現れる
+        var sawNonZero = false
+        for i in 1..<after.count {
+            if abs(after[i]) > 0.01 {
+                sawNonZero = true
+                break
+            }
+        }
+        XCTAssertTrue(sawNonZero)
+    }
+}
