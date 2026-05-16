@@ -3,17 +3,20 @@ import Foundation
 
 /// AVAudioEngine + AVAudioSourceNode + AVAudioSession の所有者。
 /// UI スレッド (`@MainActor`) から `start()` / `stop()` を呼ぶ。
-/// SourceNode のレンダリングコールバックは AudioUnit のレンダリングスレッド上で走る。
+/// SourceNode のレンダリングコールバックは AudioUnit のレンダリングスレッド上で走り、
+/// その中で MoireDSPKernel.renderFrames(_:into:) を 1 回だけ呼んで 1 ブロック分のサンプルを得る。
 @MainActor
 final class AudioEngine {
     private let engine = AVAudioEngine()
     private let sampleRate: Double = 48000
     private var sourceNode: AVAudioSourceNode?
-    /// `generator` は SourceNode コールバック (非 MainActor スレッド) から
-    /// 排他的に読み書きされる。MainActor からは start/stop 経由でしか触らない。
-    private var generator = SineGenerator(frequency: 440, sampleRate: 48000)
+    private let kernel: MoireDSPKernel
 
     var isRunning: Bool { engine.isRunning }
+
+    init() {
+        self.kernel = MoireDSPKernel(sampleRate: 48000)
+    }
 
     func start() throws {
         guard !engine.isRunning else { return }
@@ -29,8 +32,10 @@ final class AudioEngine {
                 let abl = UnsafeMutableAudioBufferListPointer(audioBufferList)
                 guard let buf = abl.first, let raw = buf.mData else { return noErr }
                 let ptr = raw.assumingMemoryBound(to: Float.self)
-                for frame in 0..<Int(frameCount) {
-                    ptr[frame] = self.generator.nextSample() * 0.5  // -6 dB ヘッドルーム
+                self.kernel.renderFrames(frameCount, into: ptr)
+                // -6 dB ヘッドルーム (M1 と同じ。kernel は振幅 1.0 を返すので呼び出し側で減衰)
+                for i in 0..<Int(frameCount) {
+                    ptr[i] *= 0.5
                 }
                 return noErr
             }
@@ -50,6 +55,6 @@ final class AudioEngine {
     }
 
     func setFrequency(_ hz: Double) {
-        generator.setFrequency(hz, sampleRate: sampleRate)
+        kernel.setFrequency(hz)
     }
 }
