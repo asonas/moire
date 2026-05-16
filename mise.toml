@@ -1,0 +1,53 @@
+[tools]
+cmake = "3.30"
+ninja = "1.12"
+python = "3.12"
+
+# clang-format は Homebrew (`brew install clang-format`) の系を使う想定。
+# mise で LLVM 全体を引くと重く、Xcode 同梱の clang とも食い合うため避ける。
+#
+# Xcode / Swift toolchain は App Store 配布の Xcode を使うため mise の管理外。
+# 必要: Xcode 26.x 以上 (Swift 6.x, iOS 18+ SDK, AVAudioEngine / AUAudioUnit)
+# `xcode-select -p` で /Applications/Xcode.app/Contents/Developer を指していること。
+
+[env]
+# DSP コアの CLI ビルド成果物はここに集約
+MOIRE_BUILD_DIR = "{{config_root}}/build"
+
+[tasks.doctor]
+description = "Verify required toolchain is in place"
+run = """
+set -e
+echo "--- toolchain check ---"
+cmake --version | head -1
+ninja --version | xargs echo "ninja:"
+python --version
+xcodebuild -version | head -1
+swift --version | head -1
+echo "ok"
+"""
+
+[tasks.configure]
+description = "Configure CMake build for the DSP CLI (host-side tests)"
+run = "cmake -S dsp -B $MOIRE_BUILD_DIR -G Ninja -DCMAKE_BUILD_TYPE=Release"
+
+[tasks.build]
+description = "Build the C++ DSP core + CLI test harness"
+depends = ["configure"]
+run = "cmake --build $MOIRE_BUILD_DIR"
+
+[tasks.test]
+description = "Run DSP unit tests (CLI, no Xcode required)"
+depends = ["build"]
+run = "ctest --test-dir $MOIRE_BUILD_DIR --output-on-failure"
+
+[tasks.clean]
+description = "Remove CMake build artifacts"
+run = "rm -rf $MOIRE_BUILD_DIR"
+
+[tasks.format]
+description = "Apply clang-format to all C++ sources"
+run = """
+find dsp -type f \\( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' -o -name '*.mm' \\) \\
+  -not -path '*/build/*' -print0 | xargs -0 clang-format -i
+"""
