@@ -12,6 +12,10 @@ build/
 .vscode/
 .idea/
 
+# C++ tooling
+.cache/
+compile_commands.json
+
 # Python
 __pycache__/
 *.pyc
