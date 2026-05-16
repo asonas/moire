@@ -16,12 +16,19 @@ target_compile_options(moire_dsp PRIVATE
   -Wall -Wextra -Wpedantic -Werror
 )
 
-# ソースが追加されるまで INTERFACE 扱いを避けるためダミーソースを当てる
-target_sources(moire_dsp PRIVATE include/moire/version.hpp)
-set_source_files_properties(include/moire/version.hpp PROPERTIES HEADER_FILE_ONLY TRUE)
-# 空 lib を作るためのプレースホルダ
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/dummy.cpp "namespace moire { void _dummy() {} }\n")
-target_sources(moire_dsp PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/dummy.cpp)
+target_sources(moire_dsp
+  PRIVATE
+    src/wav_io.cpp
+)
+target_sources(moire_dsp PRIVATE
+  include/moire/version.hpp
+  include/moire/wav_io.hpp
+)
+set_source_files_properties(
+  include/moire/version.hpp
+  include/moire/wav_io.hpp
+  PROPERTIES HEADER_FILE_ONLY TRUE
+)
 
 enable_testing()
 add_subdirectory(tests)
