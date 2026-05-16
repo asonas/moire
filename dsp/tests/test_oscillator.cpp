@@ -3,6 +3,15 @@
 #include <moire/sine_table.hpp>
 
 #include <cmath>
+#include <utility>
+
+// リアルタイム関数は noexcept でなければならない。
+static_assert(noexcept(std::declval<moire::WavetableOscillator&>().processSample()),
+              "processSample must be noexcept");
+static_assert(noexcept(std::declval<moire::WavetableOscillator&>().setFrequency(0.0)),
+              "setFrequency must be noexcept (callable from UI without throwing)");
+static_assert(noexcept(std::declval<moire::WavetableOscillator&>().resetPhase()),
+              "resetPhase must be noexcept");
 
 TEST_CASE("WavetableOscillator: default-constructed oscillator outputs zero") {
   moire::WavetableOscillator osc;
