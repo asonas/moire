@@ -1,0 +1,18 @@
+# Build artifacts
+build/
+*.dSYM/
+
+# mise / direnv
+.mise.local.toml
+
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
