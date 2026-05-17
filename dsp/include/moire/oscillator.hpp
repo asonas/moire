@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <span>
@@ -22,11 +23,19 @@ public:
   float processSample() noexcept;
   void resetPhase() noexcept;
 
-  std::size_t numFrames() const noexcept { return num_frames_; }
+  std::size_t numFrames() const noexcept;
 
 private:
-  std::vector<float> table_;
-  std::size_t num_frames_ = 0;
+  struct TableSnapshot {
+    std::vector<float> samples;  // num_frames * kFrameSize、サイズ可変
+    std::size_t num_frames = 0;
+  };
+
+  // 二面バッファ: writer (main) は inactive 側を書き換え、active_index_ を release-store で公開。
+  // reader (RT) は active_index_ を acquire-load して active 側を読む。
+  std::array<TableSnapshot, 2> tables_;
+  std::atomic<std::size_t> active_index_{0};
+
   double sample_rate_ = 48000.0;
   double phase_ = 0.0;
   std::atomic<double> phase_increment_{0.0};

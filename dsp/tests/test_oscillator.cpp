@@ -185,3 +185,41 @@ TEST_CASE("oscillator: single-frame load keeps previous behavior") {
   // setFramePosition を呼ばないデフォルトでも DC 0.3 が出るべき。
   CHECK(osc.processSample() == doctest::Approx(0.3f));
 }
+
+TEST_CASE("WavetableOscillator: concurrent loadWavetable vs processSample stays finite and in-range") {
+  moire::WavetableOscillator osc;
+  auto sine = moire::generate_sine_table(moire::WavetableOscillator::kFrameSize);
+  osc.loadWavetable(sine, 1);
+  osc.setSampleRate(48000.0);
+  osc.setFrequency(440.0);
+
+  // 2 frame の振幅違いテーブルを別途用意 (frame0 = 0.5、frame1 = -0.5)
+  std::vector<float> two(2 * moire::WavetableOscillator::kFrameSize);
+  for (std::size_t i = 0; i < moire::WavetableOscillator::kFrameSize; ++i) {
+    two[i] = 0.5f;
+    two[moire::WavetableOscillator::kFrameSize + i] = -0.5f;
+  }
+
+  std::atomic<bool> stop{false};
+  std::thread loader([&] {
+    int i = 0;
+    while (!stop.load(std::memory_order_relaxed)) {
+      if (i % 2 == 0) {
+        osc.loadWavetable(sine, 1);
+      } else {
+        osc.loadWavetable(two, 2);
+      }
+      ++i;
+    }
+  });
+
+  constexpr int n = 200000;
+  bool ok = true;
+  for (int i = 0; i < n; ++i) {
+    const float s = osc.processSample();
+    if (!std::isfinite(s) || s > 1.0f || s < -1.0f) { ok = false; break; }
+  }
+  stop.store(true, std::memory_order_relaxed);
+  loader.join();
+  CHECK(ok);
+}
