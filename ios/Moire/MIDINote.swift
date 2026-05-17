@@ -10,25 +10,3 @@ enum MIDINote {
     }
 }
 
-/// モノフォニックシンセ用 last-note priority のホールドスタック。
-/// `noteOn` で stack の末尾に積み (同じノートがあれば取り除いてから積み直す)、
-/// `noteOff` で取り除く。`current` は最後に積まれたノート (なければ nil)。
-struct HeldNotes {
-    private(set) var stack: [UInt8] = []
-
-    var current: UInt8? { stack.last }
-    var isPlaying: Bool { !stack.isEmpty }
-
-    mutating func noteOn(_ note: UInt8) {
-        stack.removeAll { $0 == note }
-        stack.append(note)
-    }
-
-    mutating func noteOff(_ note: UInt8) {
-        stack.removeAll { $0 == note }
-    }
-
-    mutating func reset() {
-        stack.removeAll()
-    }
-}

@@ -9,12 +9,8 @@ final class AudioEngine {
     private let sampleRate: Double = 48000
     private var sourceNode: AVAudioSourceNode?
     private let kernel: MoireDSPKernel
-    private var held = HeldNotes()
 
     var isRunning: Bool { engine.isRunning }
-
-    /// テスト/UI が現在押下中のノートを参照するためのスナップショット。
-    var currentNote: UInt8? { held.current }
 
     init() {
         self.kernel = MoireDSPKernel(sampleRate: 48000)
@@ -35,9 +31,9 @@ final class AudioEngine {
                 guard let buf = abl.first, let raw = buf.mData else { return noErr }
                 let ptr = raw.assumingMemoryBound(to: Float.self)
                 self.kernel.renderFrames(frameCount, into: ptr)
-                // -6 dB ヘッドルーム
+                // 8 ボイス × 単位振幅をミックスするためのヘッドルーム (1/8 = 0.125 に対し 0.25 とすることで実演奏時の音量とクリップ回避を両立)。
                 for i in 0..<Int(frameCount) {
-                    ptr[i] *= 0.5
+                    ptr[i] *= 0.25
                 }
                 return noErr
             }
@@ -57,21 +53,19 @@ final class AudioEngine {
     }
 
     /// MIDI Note On。velocity は M3 では使わないが API 互換のため受け取る。
+    /// ポリフォニックなボイス割り当てはカーネル (Synth) 側で行う。
     func noteOn(midi: UInt8, velocity: UInt8 = 100) {
-        held.noteOn(midi)
-        applyHeldNotesToKernel()
+        kernel.noteOn(midi: midi, velocity: velocity)
     }
 
     /// MIDI Note Off。
     func noteOff(midi: UInt8) {
-        held.noteOff(midi)
-        applyHeldNotesToKernel()
+        kernel.noteOff(midi: midi)
     }
 
     /// 全ノートを停止。MIDI のオールノートオフ・パニック向け。
     func allNotesOff() {
-        held.reset()
-        applyHeldNotesToKernel()
+        kernel.allNotesOff()
     }
 
     /// Bundle に同梱された wavetable .wav をロードする。失敗時は false。
@@ -92,16 +86,4 @@ final class AudioEngine {
     }
 
     var numFrames: Int { Int(kernel.numFrames) }
-
-    // NOTE: temporary last-note-priority mono routing for Task 5.
-    // Task 6 will replace this with proper noteOn/noteOff event diffing for true polyphony.
-    private func applyHeldNotesToKernel() {
-        kernel.allNotesOff()
-        if let note = held.current {
-            kernel.noteOn(midi: note, velocity: 100)
-            kernel.setGain(1.0)
-        } else {
-            kernel.setGain(0.0)
-        }
-    }
 }
