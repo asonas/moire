@@ -70,6 +70,14 @@ void Synth::setUnisonDetuneCents(double cents) noexcept {
   unison_detune_cents_.store(std::clamp(cents, 0.0, 100.0), std::memory_order_relaxed);
 }
 
+int Synth::unisonCount() const noexcept {
+  return unison_count_.load(std::memory_order_relaxed);
+}
+
+double Synth::unisonDetuneCents() const noexcept {
+  return unison_detune_cents_.load(std::memory_order_relaxed);
+}
+
 Synth::VoiceSlot& Synth::allocateVoice() noexcept {
   // Priority 1: 完全に idle な voice (active=false かつ midi_note=-1)
   for (auto& slot : voices_) {

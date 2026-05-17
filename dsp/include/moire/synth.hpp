@@ -37,6 +37,8 @@ class Synth {
   // Unison (main thread)。count は [1, kMaxUnison] にクランプ。cents は [0, 100] にクランプ。
   void setUnisonCount(int count) noexcept;
   void setUnisonDetuneCents(double cents) noexcept;
+  int unisonCount() const noexcept;
+  double unisonDetuneCents() const noexcept;
 
   void noteOn(int midi, int velocity) noexcept;
   void noteOff(int midi) noexcept;
