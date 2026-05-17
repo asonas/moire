@@ -13,6 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)setFrequency:(double)hz;
 - (void)resetPhase;
+- (void)setGain:(float)gain;
 
 /// `frameCount` 個のサンプルを `buffer` に書き出す。
 /// buffer は呼び出し側で `frameCount` 個分確保済みであること。
