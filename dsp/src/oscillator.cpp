@@ -1,7 +1,8 @@
 #include "moire/oscillator.hpp"
 
 #include <algorithm>
-#include <cstring>
+
+#include "moire/mipmap.hpp"
 
 namespace moire {
 
@@ -29,11 +30,14 @@ void WavetableOscillator::loadWavetable(std::span<const float> data,
   TableSnapshot& dst = tables_[inactive];
 
   if (num_frames == 0 || num_frames > kMaxFrames || data.size() < expected) {
-    dst.samples.clear();
+    dst.frames.clear();
     dst.num_frames = 0;
   } else {
-    dst.samples.resize(expected);
-    std::memcpy(dst.samples.data(), data.data(), expected * sizeof(float));
+    dst.frames.resize(num_frames);
+    for (std::size_t f = 0; f < num_frames; ++f) {
+      const std::span<const float> frame_input{data.data() + f * kFrameSize, kFrameSize};
+      build_band_limited_frame(frame_input, dst.frames[f]);
+    }
     dst.num_frames = num_frames;
   }
 
@@ -66,10 +70,11 @@ float WavetableOscillator::processSample() noexcept {
   const std::size_t i1 = (i0 + 1) % kFrameSize;
   const float frac = static_cast<float>(idx_f - static_cast<double>(i0));
 
-  const float* frame0 = snap.samples.data() + f0 * kFrameSize;
-  const float* frame1 = snap.samples.data() + f1 * kFrameSize;
-  const float s0 = frame0[i0] * (1.0f - frac) + frame0[i1] * frac;
-  const float s1 = frame1[i0] * (1.0f - frac) + frame1[i1] * frac;
+  // Task 4: まだ level 0 のみを読む。tri-linear は Task 5 で導入する。
+  const auto& frame0_level0 = snap.frames[f0].levels[0];
+  const auto& frame1_level0 = snap.frames[f1].levels[0];
+  const float s0 = frame0_level0[i0] * (1.0f - frac) + frame0_level0[i1] * frac;
+  const float s1 = frame1_level0[i0] * (1.0f - frac) + frame1_level0[i1] * frac;
   const float out = s0 * (1.0f - fblend) + s1 * fblend;
 
   phase_ += phase_increment_.load(std::memory_order_relaxed);

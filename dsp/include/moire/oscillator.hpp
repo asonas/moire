@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "moire/frame_constants.hpp"
+#include "moire/mipmap.hpp"
 
 namespace moire {
 
@@ -29,7 +30,7 @@ public:
 
 private:
   struct TableSnapshot {
-    std::vector<float> samples;  // num_frames * kFrameSize、サイズ可変
+    std::vector<FrameMipmap> frames;  // size == num_frames
     std::size_t num_frames = 0;
   };
 
