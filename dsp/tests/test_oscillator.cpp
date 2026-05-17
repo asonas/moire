@@ -2,7 +2,9 @@
 #include <moire/oscillator.hpp>
 #include <moire/sine_table.hpp>
 
+#include <atomic>
 #include <cmath>
+#include <thread>
 #include <utility>
 
 // リアルタイム関数は noexcept でなければならない。
@@ -83,4 +85,44 @@ TEST_CASE("WavetableOscillator: zero crossings reflect requested frequency") {
     CHECK(xz >= 1758);
     CHECK(xz <= 1762);
   }
+}
+
+// データレース対策が型レベルで担保されていることのコンパイル時保証。
+static_assert(std::atomic<double>::is_always_lock_free,
+              "std::atomic<double> must be lock-free on the target platform");
+
+TEST_CASE("WavetableOscillator: concurrent setFrequency does not corrupt processSample output") {
+  moire::WavetableOscillator osc;
+  auto table = moire::generate_sine_table(moire::WavetableOscillator::kFrameSize);
+  osc.loadWavetable(table, 1);
+  osc.setSampleRate(48000.0);
+  osc.setFrequency(440.0);
+
+  std::atomic<bool> stop{false};
+
+  // メインスレッド模倣: setFrequency を高速に切り替える
+  std::thread mutator([&osc, &stop] {
+    int i = 0;
+    while (!stop.load(std::memory_order_relaxed)) {
+      const double hz = (i % 2 == 0) ? 440.0 : 880.0;
+      osc.setFrequency(hz);
+      ++i;
+    }
+  });
+
+  // RT スレッド模倣: ひたすら processSample を呼び、出力がすべて有限かつ [-1, 1] に収まることを確認
+  constexpr int n = 200000;
+  bool all_finite_in_range = true;
+  for (int i = 0; i < n; ++i) {
+    const float s = osc.processSample();
+    if (!std::isfinite(s) || s > 1.0f || s < -1.0f) {
+      all_finite_in_range = false;
+      break;
+    }
+  }
+
+  stop.store(true, std::memory_order_relaxed);
+  mutator.join();
+
+  CHECK(all_finite_in_range);
 }

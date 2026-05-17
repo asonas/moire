@@ -16,7 +16,7 @@ void WavetableOscillator::setSampleRate(double sr) noexcept {
 
 void WavetableOscillator::setFrequency(double hz) noexcept {
   if (hz < 0.0) hz = 0.0;
-  phase_increment_ = hz / sample_rate_;
+  phase_increment_.store(hz / sample_rate_, std::memory_order_relaxed);
 }
 
 void WavetableOscillator::loadWavetable(std::span<const float> data,
@@ -46,7 +46,7 @@ float WavetableOscillator::processSample() noexcept {
   const float* frame = table_.data() + current_frame_ * kFrameSize;
   const float out = frame[i0] * (1.0f - frac) + frame[i1] * frac;
 
-  phase_ += phase_increment_;
+  phase_ += phase_increment_.load(std::memory_order_relaxed);
   while (phase_ >= 1.0) phase_ -= 1.0;
   while (phase_ < 0.0) phase_ += 1.0;
   return out;

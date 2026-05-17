@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -29,8 +30,8 @@ private:
   std::size_t num_frames_ = 0;
   std::size_t current_frame_ = 0;
   double sample_rate_ = 48000.0;
-  double phase_ = 0.0;             // [0.0, 1.0)
-  double phase_increment_ = 0.0;   // freq / sr
+  double phase_ = 0.0;                       // [0.0, 1.0)、RT スレッド専有
+  std::atomic<double> phase_increment_{0.0}; // freq / sr、main/RT 間共有
 };
 
 }  // namespace moire
