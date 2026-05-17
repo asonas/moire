@@ -24,15 +24,6 @@ FRAME_COUNT = 8
 SAMPLE_RATE = 48000
 
 
-def write_chunk(fp, name: bytes, body: bytes) -> None:
-    assert len(name) == 4
-    fp.write(name)
-    fp.write(struct.pack("<I", len(body)))
-    fp.write(body)
-    if len(body) % 2 == 1:
-        fp.write(b"\x00")
-
-
 def write_wavetable(path: Path, frames: np.ndarray) -> None:
     """frames shape: (FRAME_COUNT, FRAME_SIZE), float32 in [-1, 1]."""
     assert frames.shape == (FRAME_COUNT, FRAME_SIZE)
