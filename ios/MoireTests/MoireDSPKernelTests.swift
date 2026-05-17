@@ -97,4 +97,44 @@ final class MoireDSPKernelTests: XCTestCase {
         // ノート未発音なので無音
         XCTAssertTrue(buf.allSatisfy { $0 == 0.0 })
     }
+
+    func testNoteOn69ProducesUnitAmplitudeSineRMSOver1Second() {
+        // MIDI 69 = A4 = 440 Hz. WavetableVoice の mipmap 経由でも 1e-3 オーダーで
+        // 単位振幅サインの RMS = 1/√2 ≈ 0.7071 を保つことを確認する。
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        kernel.setGain(1.0)
+        kernel.noteOn(midi: 69, velocity: 100)
+
+        var buf = [Float](repeating: 0, count: 48000)
+        buf.withUnsafeMutableBufferPointer { ptr in
+            kernel.renderFrames(48000, into: ptr.baseAddress!)
+        }
+        let sumSq = buf.reduce(0.0) { $0 + Double($1) * Double($1) }
+        let rms = (sumSq / Double(buf.count)).squareRoot()
+        XCTAssertEqual(rms, 0.7071, accuracy: 5e-3)
+    }
+
+    func testGainHalfHalvesAmplitudeSampleBySample() {
+        // gain は Synth 出力に対するポストスカラー乗算。Synth/mipmap 経路がどうであれ
+        // 同一 noteOn 状態で gain=1.0 と gain=0.5 のサンプルは正確に 1:0.5 になる。
+        let kFull = MoireDSPKernel(sampleRate: 48000)
+        kFull.setGain(1.0)
+        kFull.noteOn(midi: 69, velocity: 100)
+        var full = [Float](repeating: 0, count: 1024)
+        full.withUnsafeMutableBufferPointer { ptr in
+            kFull.renderFrames(1024, into: ptr.baseAddress!)
+        }
+
+        let kHalf = MoireDSPKernel(sampleRate: 48000)
+        kHalf.setGain(0.5)
+        kHalf.noteOn(midi: 69, velocity: 100)
+        var half = [Float](repeating: 0, count: 1024)
+        half.withUnsafeMutableBufferPointer { ptr in
+            kHalf.renderFrames(1024, into: ptr.baseAddress!)
+        }
+
+        for i in 0..<1024 {
+            XCTAssertEqual(half[i], 0.5 * full[i], accuracy: 1e-6)
+        }
+    }
 }
