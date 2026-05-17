@@ -24,6 +24,7 @@ target_sources(moire_dsp
     src/mipmap.cpp
     src/wavetable_store.cpp
     src/wavetable_voice.cpp
+    src/synth.cpp
 )
 target_sources(moire_dsp PRIVATE
   include/moire/version.hpp
@@ -35,6 +36,7 @@ target_sources(moire_dsp PRIVATE
   include/moire/mipmap.hpp
   include/moire/wavetable_store.hpp
   include/moire/wavetable_voice.hpp
+  include/moire/synth.hpp
 )
 set_source_files_properties(
   include/moire/version.hpp
@@ -46,6 +48,7 @@ set_source_files_properties(
   include/moire/mipmap.hpp
   include/moire/wavetable_store.hpp
   include/moire/wavetable_voice.hpp
+  include/moire/synth.hpp
   PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
