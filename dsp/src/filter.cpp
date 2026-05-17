@@ -39,7 +39,30 @@ void Filter::reset() noexcept {
 }
 
 float Filter::process(float input) noexcept {
-  return input;  // placeholder
+  const double cutoff = cutoff_hz_.load(std::memory_order_relaxed);
+  const double q = resonance_.load(std::memory_order_relaxed);
+  const Type type = type_.load(std::memory_order_relaxed);
+
+  static constexpr double kPi = 3.14159265358979323846;
+  const double g = std::tan(kPi * cutoff / sample_rate_);
+  const double k = 1.0 / q;
+  const double a1 = 1.0 / (1.0 + g * (g + k));
+  const double a2 = g * a1;
+  const double a3 = g * a2;
+
+  const double in_d = static_cast<double>(input);
+  const double v3 = in_d - static_cast<double>(ic2eq_);
+  const double v1 = a1 * static_cast<double>(ic1eq_) + a2 * v3;
+  const double v2 = static_cast<double>(ic2eq_) + a2 * static_cast<double>(ic1eq_) + a3 * v3;
+  ic1eq_ = static_cast<float>(2.0 * v1 - static_cast<double>(ic1eq_));
+  ic2eq_ = static_cast<float>(2.0 * v2 - static_cast<double>(ic2eq_));
+
+  switch (type) {
+    case Type::LPF: return static_cast<float>(v2);
+    case Type::BPF: return static_cast<float>(v1);
+    case Type::HPF: return static_cast<float>(in_d - k * v1 - v2);
+  }
+  return input;
 }
 
 }  // namespace moire
