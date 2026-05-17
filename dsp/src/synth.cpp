@@ -116,11 +116,9 @@ void Synth::noteOn(int midi, int velocity) noexcept {
 void Synth::noteOff(int midi) noexcept {
   // active かつ midi 一致の voice に noteOff を送る。
   // midi_note は **クリアしない**: Release 完了は RT 側が active=false で示す。
-  for (auto& slot : voices_) {
-    if (slot.active.load(std::memory_order_acquire) && slot.midi_note == midi) {
-      slot.envelope.noteOff();
-    }
-  }
+  forEachActiveByNote(midi, [](VoiceSlot& slot) {
+    slot.envelope.noteOff();
+  });
 }
 
 void Synth::allNotesOff() noexcept {

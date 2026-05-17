@@ -55,6 +55,15 @@ class Synth {
   VoiceSlot& allocateVoice() noexcept;
   VoiceSlot* findActiveByNote(int midi) noexcept;
 
+  template <typename F>
+  void forEachActiveByNote(int midi, F&& fn) noexcept {
+    for (auto& slot : voices_) {
+      if (slot.active.load(std::memory_order_acquire) && slot.midi_note == midi) {
+        fn(slot);
+      }
+    }
+  }
+
   WavetableStore store_;
   double sample_rate_ = 48000.0;
   std::array<VoiceSlot, kNumVoices> voices_;
