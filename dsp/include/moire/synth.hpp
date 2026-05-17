@@ -75,7 +75,7 @@ class Synth {
   double sample_rate_ = 48000.0;
   std::array<VoiceSlot, kNumVoices> voices_;
   std::uint64_t tick_counter_ = 0;
-  [[maybe_unused]] std::uint32_t next_cluster_id_ = 1;
+  std::uint32_t next_cluster_id_ = 1;
   std::atomic<int> unison_count_{1};
   std::atomic<double> unison_detune_cents_{0.0};
 };

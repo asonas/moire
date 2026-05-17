@@ -319,6 +319,36 @@ TEST_CASE("Synth steals oldest voice once all 24 voices are active") {
   CHECK(synth.activeVoiceCount() == 24);
 }
 
+TEST_CASE("noteOn with unison count 3 activates 3 voices for one note") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  std::vector<float> table(2048, 0.0f);
+  synth.loadWavetable(table, 1);
+  synth.setUnisonCount(3);
+
+  synth.noteOn(60, 100);
+  CHECK(synth.activeVoiceCount() == 3);
+}
+
+TEST_CASE("noteOff releases all voices in a unison cluster") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setRelease(0.0001);
+  std::vector<float> table(2048, 0.0f);
+  synth.loadWavetable(table, 1);
+  synth.setUnisonCount(5);
+
+  synth.noteOn(72, 100);
+  CHECK(synth.activeVoiceCount() == 5);
+
+  synth.noteOff(72);
+  std::vector<float> out(64);
+  for (int i = 0; i < 100; ++i) {
+    synth.renderFrames(64, out.data());
+  }
+  CHECK(synth.activeVoiceCount() == 0);
+}
+
 TEST_CASE("Synth clamps unison count and detune setters") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);

@@ -114,21 +114,38 @@ void Synth::noteOn(int midi, int velocity) noexcept {
   (void)velocity;
   if (midi < 0 || midi > 127) return;
 
-  // 既に同じ note の voice があれば retrigger (Release 中も含む)。
-  if (auto* existing = findActiveByNote(midi)) {
-    existing->start_tick = ++tick_counter_;
-    existing->voice.setFrequency(midi_to_hz(midi));
-    existing->envelope.noteOn();  // pending flag、RT が Attack へ遷移
-    return;
-  }
+  const int n = unison_count_.load(std::memory_order_relaxed);
+  const double detune_cents = unison_detune_cents_.load(std::memory_order_relaxed);
 
-  VoiceSlot& slot = allocateVoice();
-  slot.active.store(false, std::memory_order_release);
-  slot.midi_note = midi;
-  slot.start_tick = ++tick_counter_;
-  slot.voice.setFrequency(midi_to_hz(midi));
-  slot.envelope.noteOn();
-  slot.active.store(true, std::memory_order_release);
+  bool retriggered = false;
+  forEachActiveByNote(midi, [&](VoiceSlot& slot) {
+    slot.start_tick = ++tick_counter_;
+    slot.envelope.noteOn();
+    retriggered = true;
+  });
+  if (retriggered) return;
+
+  const std::uint32_t cluster_id = next_cluster_id_++;
+  const float cluster_gain = 1.0f / std::sqrt(static_cast<float>(n));
+  const double base_hz = midi_to_hz(midi);
+
+  for (int i = 0; i < n; ++i) {
+    double cents_offset = 0.0;
+    if (n > 1) {
+      cents_offset = detune_cents * (2.0 * static_cast<double>(i) / static_cast<double>(n - 1) - 1.0);
+    }
+    const double hz = base_hz * std::pow(2.0, cents_offset / 1200.0);
+
+    VoiceSlot& slot = allocateVoice();
+    slot.active.store(false, std::memory_order_release);
+    slot.midi_note = midi;
+    slot.start_tick = ++tick_counter_;
+    slot.cluster_id = cluster_id;
+    slot.cluster_gain = cluster_gain;
+    slot.voice.setFrequency(hz);
+    slot.envelope.noteOn();
+    slot.active.store(true, std::memory_order_release);
+  }
 }
 
 void Synth::noteOff(int midi) noexcept {
