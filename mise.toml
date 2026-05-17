@@ -52,6 +52,10 @@ description = "Render a 1s sine WAV via the CLI tool (default 440Hz)"
 depends = ["build"]
 run = "$MOIRE_BUILD_DIR/moire_render /tmp/moire_sine440.wav 440 1.0"
 
+[tasks.wavetables]
+description = "Regenerate bundled wavetables under wavetables/"
+run = "mise exec python -- python scripts/generate_wavetables.py wavetables/"
+
 [tasks.deps-py]
 description = "Install Python deps for spectrum analysis"
 run = "python -m pip install --upgrade --user numpy scipy"
