@@ -4,8 +4,10 @@
 
 #include <atomic>
 #include <cmath>
+#include <numbers>
 #include <thread>
 #include <utility>
+#include <vector>
 
 // リアルタイム関数は noexcept でなければならない。
 static_assert(noexcept(std::declval<moire::WavetableOscillator&>().processSample()),
@@ -222,4 +224,29 @@ TEST_CASE("WavetableOscillator: concurrent loadWavetable vs processSample stays 
   stop.store(true, std::memory_order_relaxed);
   loader.join();
   CHECK(ok);
+}
+
+TEST_CASE("WavetableOscillator: 110Hz sawtooth uses near-full bandwidth (level ~3)") {
+  constexpr std::size_t N = moire::WavetableOscillator::kFrameSize;
+  std::vector<float> input(N, 0.0f);
+  for (std::size_t k = 1; k <= 50; ++k) {
+    const double amp = 1.0 / static_cast<double>(k);
+    for (std::size_t n = 0; n < N; ++n) {
+      input[n] += static_cast<float>(amp * std::sin(2.0 * std::numbers::pi * static_cast<double>(k) * static_cast<double>(n) / N));
+    }
+  }
+  moire::WavetableOscillator osc;
+  osc.loadWavetable(input, 1);
+  osc.setSampleRate(48000.0);
+  osc.setFrequency(110.0);
+
+  constexpr int n_samples = 48000;
+  double sum_sq = 0.0;
+  for (int i = 0; i < n_samples; ++i) {
+    const float s = osc.processSample();
+    sum_sq += static_cast<double>(s) * s;
+  }
+  const double rms = std::sqrt(sum_sq / n_samples);
+  CHECK(rms > 0.5);
+  CHECK(rms < 2.0);
 }
