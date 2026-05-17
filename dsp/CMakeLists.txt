@@ -22,6 +22,7 @@ target_sources(moire_dsp
     src/oscillator.cpp
     src/fft.cpp
     src/mipmap.cpp
+    src/wavetable_store.cpp
 )
 target_sources(moire_dsp PRIVATE
   include/moire/version.hpp
@@ -31,6 +32,7 @@ target_sources(moire_dsp PRIVATE
   include/moire/oscillator.hpp
   include/moire/fft.hpp
   include/moire/mipmap.hpp
+  include/moire/wavetable_store.hpp
 )
 set_source_files_properties(
   include/moire/version.hpp
@@ -40,6 +42,7 @@ set_source_files_properties(
   include/moire/oscillator.hpp
   include/moire/fft.hpp
   include/moire/mipmap.hpp
+  include/moire/wavetable_store.hpp
   PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
