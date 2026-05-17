@@ -39,11 +39,19 @@ TEST_CASE("fft: 5-cycle sine peaks at bin 5 (and mirror bin N-5)") {
   CHECK(peak == 5);
   CHECK(mag[5] > mag[4] * 10.0f);
   CHECK(mag[5] > mag[6] * 10.0f);
+  // Real input: |X[N-k]| == |X[k]|. 5 cycle → bin 5 と bin N-5 = 251 が対称。
+  CHECK(mag[N - 5] == doctest::Approx(mag[5]).epsilon(1e-4));
 }
 
 TEST_CASE("fft: size must be a power of two") {
-  std::vector<float> re(7, 0.0f), im(7, 0.0f);
+  std::vector<float> re = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f};
+  std::vector<float> im = {0.5f, -0.5f, 0.5f, -0.5f, 0.5f, -0.5f, 0.5f};
+  const std::vector<float> re_orig = re;
+  const std::vector<float> im_orig = im;
   // power-of-two でない場合は何もせずに早期 return する (=入力不変)
   moire::fft(re, im, false);
-  for (float x : re) CHECK(x == 0.0f);
+  for (std::size_t i = 0; i < re.size(); ++i) {
+    CHECK(re[i] == re_orig[i]);
+    CHECK(im[i] == im_orig[i]);
+  }
 }
