@@ -14,6 +14,10 @@ final class AudioEngine {
 
     init() {
         self.kernel = MoireDSPKernel(sampleRate: 48000)
+        self.kernel.setAttack(seconds: 0.005)
+        self.kernel.setDecay(seconds: 0.1)
+        self.kernel.setSustain(level: 0.7)
+        self.kernel.setRelease(seconds: 0.2)
     }
 
     func start() throws {
@@ -83,6 +87,26 @@ final class AudioEngine {
     /// Frame Position [0.0, numFrames - 1]。範囲外は clamp。
     func setFramePosition(_ position: Double) {
         kernel.setFramePosition(position)
+    }
+
+    /// ADSR Attack 時間 (秒)。
+    func setAttack(seconds: Double) {
+        kernel.setAttack(seconds: seconds)
+    }
+
+    /// ADSR Decay 時間 (秒)。
+    func setDecay(seconds: Double) {
+        kernel.setDecay(seconds: seconds)
+    }
+
+    /// ADSR Sustain レベル [0.0, 1.0]。
+    func setSustain(level: Double) {
+        kernel.setSustain(level: level)
+    }
+
+    /// ADSR Release 時間 (秒)。
+    func setRelease(seconds: Double) {
+        kernel.setRelease(seconds: seconds)
     }
 
     var numFrames: Int { Int(kernel.numFrames) }

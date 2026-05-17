@@ -8,6 +8,10 @@ struct ContentView: View {
     @State private var selectedWavetable: String = "(internal sine)"
     @State private var framePosition: Double = 0.0
     @State private var frameMax: Double = 0.0
+    @State private var attack: Double = 0.005
+    @State private var decay: Double = 0.1
+    @State private var sustain: Double = 0.7
+    @State private var release: Double = 0.2
 
     private let pianoNotes: [(label: String, midi: UInt8)] = [
         ("C4", 60), ("D4", 62), ("E4", 64), ("F4", 65),
@@ -59,6 +63,44 @@ struct ContentView: View {
                 }
             }
             .padding(.horizontal)
+
+            GroupBox(label: Text("ADSR")) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("A").font(.caption.monospaced()).frame(width: 16)
+                        Slider(value: $attack, in: 0.001...2.0)
+                        Text(String(format: "%.3fs", attack))
+                            .font(.caption.monospaced())
+                            .frame(width: 70, alignment: .trailing)
+                    }
+                    HStack {
+                        Text("D").font(.caption.monospaced()).frame(width: 16)
+                        Slider(value: $decay, in: 0.001...2.0)
+                        Text(String(format: "%.3fs", decay))
+                            .font(.caption.monospaced())
+                            .frame(width: 70, alignment: .trailing)
+                    }
+                    HStack {
+                        Text("S").font(.caption.monospaced()).frame(width: 16)
+                        Slider(value: $sustain, in: 0.0...1.0)
+                        Text(String(format: "%.2f", sustain))
+                            .font(.caption.monospaced())
+                            .frame(width: 70, alignment: .trailing)
+                    }
+                    HStack {
+                        Text("R").font(.caption.monospaced()).frame(width: 16)
+                        Slider(value: $release, in: 0.001...3.0)
+                        Text(String(format: "%.3fs", release))
+                            .font(.caption.monospaced())
+                            .frame(width: 70, alignment: .trailing)
+                    }
+                }
+            }
+            .padding(.horizontal)
+            .onChange(of: attack) { _, newValue in engine.setAttack(seconds: newValue) }
+            .onChange(of: decay) { _, newValue in engine.setDecay(seconds: newValue) }
+            .onChange(of: sustain) { _, newValue in engine.setSustain(level: newValue) }
+            .onChange(of: release) { _, newValue in engine.setRelease(seconds: newValue) }
 
             HStack(spacing: 6) {
                 ForEach(pianoNotes, id: \.midi) { note in
