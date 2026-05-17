@@ -2,6 +2,26 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M5d: ユニゾン (per-note voice cluster + detune、24 voice、tanh ソフトクリッパー)
+
+- 2026-05-18 merged from `feature/m5d-unison`
+- 計画: [docs/superpowers/plans/2026-05-18-moire-m5d-unison.md](docs/superpowers/plans/2026-05-18-moire-m5d-unison.md)
+
+変更点:
+
+- `moire::Envelope` の pending を `std::atomic<Pending>` enum 1 つに集約し、後勝ちセマンティクスに変更。同一オーディオブロック内で `noteOff` と `noteOn` が連続しても、後に書き込まれたイベントが勝つ。`tick()` の冒頭で `exchange(None)` する 1 操作に統合
+- Sustain ステージで `sustain_level_` を毎サンプル live-read するよう変更。Sustain 中に SwiftUI スライダーを動かすと即座に音量が変わる (M5c で flag されていた cached_sustain 問題の解消)
+- `Synth::kNumVoices` を 8 → 24 に拡張、新規 `kMaxUnison = 7` を導入
+- `VoiceSlot` に `cluster_id` (uint32_t) と `cluster_gain` (float、precomputed 1/√N) を追加。`Synth` 内部に `next_cluster_id_` カウンタ
+- `forEachActiveByNote` テンプレートヘルパーを新設し、`noteOff` をクラスタ全 voice 対応にリファクタ。死コードになった `findActiveByNote` を削除
+- `setUnisonCount` / `setUnisonDetuneCents` setter と `unisonCount` / `unisonDetuneCents` getter を追加 (atomic、relaxed)。count は [1, 7]、cents は [0, 100] でクランプ
+- `Synth::noteOn` がユニゾンクラスタを一括 publish するよう書き換え。N voice にデチューンを線形に配分 (`cents * (2i/(n-1) - 1)`)、cluster_id を発番、cluster_gain = 1/√N で precompute、最後に各 voice の `active.store(true, release)` で公開
+- 同じ note のリトリガは `forEachActiveByNote` でクラスタ全 voice の envelope を Attack に戻す (cluster 連続性を保つ)
+- 新規 `moire::soft_clip(float) -> std::tanh(x)` モジュール (`dsp/include/moire/soft_clip.hpp`) を追加。`Synth::renderFrames` のサンプル出力直前に適用し、voice 数増 + ユニゾンで増えた瞬間ピークを ±1 以内に収める
+- iOS 側: `MoireDSPKernel` に `setUnisonCount` / `setUnisonDetuneCents` を追加、AudioEngine に Swift ラッパー、ContentView に Unison GroupBox (Count: 1〜7、Detune: 0〜100 cents) を追加
+- DSP テスト 49 → 63 件 (+14)、すべて PASS、`-Werror` clean
+- iOS ビルド成功、warning なし
+
 ## M5c: ADSR エンベロープ (linear 4 stage、note-off click 除去)
 
 - 2026-05-17 merged from `feature/m5c-adsr`
