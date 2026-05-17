@@ -183,3 +183,41 @@ TEST_CASE("read_wavetable: parses 24-bit PCM") {
 
   std::filesystem::remove(path);
 }
+
+TEST_CASE("read_wavetable: 24-bit PCM sign-extends negative values") {
+  const auto path = std::filesystem::temp_directory_path() / "moire_test_wt_24_neg.wav";
+  std::ofstream f(path, std::ios::binary);
+  REQUIRE(f);
+
+  auto put_u32 = [&](std::uint32_t v) {
+    char b[4] = {char(v & 0xFF), char((v >> 8) & 0xFF),
+                 char((v >> 16) & 0xFF), char((v >> 24) & 0xFF)};
+    f.write(b, 4);
+  };
+  auto put_u16 = [&](std::uint16_t v) {
+    char b[2] = {char(v & 0xFF), char((v >> 8) & 0xFF)};
+    f.write(b, 2);
+  };
+  auto put_i24 = [&](std::int32_t v) {
+    char b[3] = {char(v & 0xFF), char((v >> 8) & 0xFF), char((v >> 16) & 0xFF)};
+    f.write(b, 3);
+  };
+
+  const std::uint32_t data_bytes = 3 * 2;
+  const std::uint32_t riff_size = 4 + (8 + 16) + (8 + data_bytes);
+
+  f.write("RIFF", 4); put_u32(riff_size); f.write("WAVE", 4);
+  f.write("fmt ", 4); put_u32(16);
+  put_u16(1); put_u16(1); put_u32(48000); put_u32(48000 * 3); put_u16(3); put_u16(24);
+  f.write("data", 4); put_u32(data_bytes);
+  put_i24(static_cast<std::int32_t>(0x800000));  // -2^23 → -1.0
+  put_i24(static_cast<std::int32_t>(0xFFFFFF));  // -1 → ~ -1.19e-7
+  f.close();
+
+  const auto wt = moire::read_wavetable(path.string());
+  REQUIRE(wt.samples.size() == 2);
+  CHECK(wt.samples[0] == doctest::Approx(-1.0f));
+  CHECK(wt.samples[1] == doctest::Approx(0.0f).epsilon(1e-6));
+
+  std::filesystem::remove(path);
+}
