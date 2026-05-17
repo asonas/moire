@@ -74,6 +74,25 @@ final class AudioEngine {
         applyHeldNotesToKernel()
     }
 
+    /// Bundle に同梱された wavetable .wav をロードする。失敗時は false。
+    /// `named` は拡張子なしのファイル名 (例: "sine_to_saw")。
+    @discardableResult
+    func loadWavetable(named name: String) -> Bool {
+        guard let url = Bundle.main.url(
+                forResource: name,
+                withExtension: "wav",
+                subdirectory: "wavetables")
+        else { return false }
+        return kernel.loadWavetable(fromFile: url.path)
+    }
+
+    /// Frame Position [0.0, numFrames - 1]。範囲外は clamp。
+    func setFramePosition(_ position: Double) {
+        kernel.setFramePosition(position)
+    }
+
+    var numFrames: Int { Int(kernel.numFrames) }
+
     private func applyHeldNotesToKernel() {
         if let note = held.current {
             kernel.setFrequency(MIDINote.frequency(forNoteNumber: note))

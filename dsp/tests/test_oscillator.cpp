@@ -126,3 +126,62 @@ TEST_CASE("WavetableOscillator: concurrent setFrequency does not corrupt process
 
   CHECK(all_finite_in_range);
 }
+
+TEST_CASE("oscillator: setFramePosition blends between two frames") {
+  moire::WavetableOscillator osc;
+  osc.setSampleRate(48000.0);
+  osc.setFrequency(0.0);  // 位相停止 → DC で blend を確認
+
+  // frame0 = 全 -1.0、frame1 = 全 +1.0
+  std::vector<float> data(2 * moire::WavetableOscillator::kFrameSize);
+  for (std::size_t i = 0; i < moire::WavetableOscillator::kFrameSize; ++i) {
+    data[i] = -1.0f;
+    data[moire::WavetableOscillator::kFrameSize + i] = 1.0f;
+  }
+  osc.loadWavetable(data, 2);
+  osc.resetPhase();
+
+  osc.setFramePosition(0.0);
+  CHECK(osc.processSample() == doctest::Approx(-1.0f));
+
+  osc.setFramePosition(1.0);
+  CHECK(osc.processSample() == doctest::Approx(1.0f));
+
+  osc.setFramePosition(0.5);
+  CHECK(osc.processSample() == doctest::Approx(0.0f));
+
+  osc.setFramePosition(0.25);
+  CHECK(osc.processSample() == doctest::Approx(-0.5f));
+}
+
+TEST_CASE("oscillator: setFramePosition clamps to [0, num_frames-1]") {
+  moire::WavetableOscillator osc;
+  osc.setSampleRate(48000.0);
+  osc.setFrequency(0.0);
+
+  std::vector<float> data(2 * moire::WavetableOscillator::kFrameSize, 0.5f);
+  for (std::size_t i = 0; i < moire::WavetableOscillator::kFrameSize; ++i) {
+    data[moire::WavetableOscillator::kFrameSize + i] = 0.9f;
+  }
+  osc.loadWavetable(data, 2);
+  osc.resetPhase();
+
+  osc.setFramePosition(-10.0);
+  CHECK(osc.processSample() == doctest::Approx(0.5f));
+
+  osc.setFramePosition(10.0);
+  CHECK(osc.processSample() == doctest::Approx(0.9f));
+}
+
+TEST_CASE("oscillator: single-frame load keeps previous behavior") {
+  moire::WavetableOscillator osc;
+  osc.setSampleRate(48000.0);
+  osc.setFrequency(0.0);
+
+  std::vector<float> data(moire::WavetableOscillator::kFrameSize, 0.3f);
+  osc.loadWavetable(data, 1);
+  osc.resetPhase();
+
+  // setFramePosition を呼ばないデフォルトでも DC 0.3 が出るべき。
+  CHECK(osc.processSample() == doctest::Approx(0.3f));
+}

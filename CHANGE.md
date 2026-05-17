@@ -2,6 +2,20 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M4: Wavetable `.wav` 読み込み (Serum/Vital 互換 + Frame Position)
+
+- 2026-05-17 merged from `feature/m4-wavetable-loading`
+- 計画: [docs/superpowers/plans/2026-05-17-moire-m4-wavetable-loading.md](docs/superpowers/plans/2026-05-17-moire-m4-wavetable-loading.md)
+
+変更点:
+
+- `moire::read_wav_pcm16` を chunk-aware に書き換え (`LIST` / `JUNK` などをスキップ)、`read_wavetable` を新規追加して PCM 16/24/32-bit + IEEE float32 と `clm ` チャンクの frame size を読み取れるように
+- `moire::WavetableOscillator` に `setFramePosition(double)` を追加、`std::atomic<double> frame_position_` で main/RT 共有。`processSample` をフレーム軸 × phase 軸の 2D 線形補間に拡張
+- `MoireDSPKernel` に `loadWavetableFromFile:` / `setFramePosition:` / `numFrames` を追加。Multi-channel WAV は mono に畳む
+- 8 frame × 2048 sample の morph wavetable 2 種類 (`sine_to_saw.wav` / `saw_to_square.wav`) を `wavetables/` に同梱、`scripts/generate_wavetables.py` で再生成可能
+- `ContentView` に Wavetable Picker (segmented) と Frame Position Slider を追加
+- iPad Air 11-inch (M4) シミュレータでビルド成功・既存 19 件の iOS テストすべて通過 (音色変化の実機聴感確認は予定)
+
 ## M3: CoreMIDI 入力 (モノフォニック + 最後のノート優先)
 
 - 2026-05-17 merged from `feature/m3-coremidi-input`

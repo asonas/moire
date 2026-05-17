@@ -133,4 +133,27 @@ final class MoireDSPKernelTests: XCTestCase {
         // 振幅が半分 → RMS も半分の 0.7071/2 ≈ 0.3536
         XCTAssertEqual(rms, 0.3536, accuracy: 0.001)
     }
+
+    func testLoadWavetableFromMissingFileReturnsFalse() {
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        let ok = kernel.loadWavetable(fromFile: "/nonexistent/path/foo.wav")
+        XCTAssertFalse(ok)
+    }
+
+    func testNumFramesIsOneAfterInit() {
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        XCTAssertEqual(kernel.numFrames, 1)
+    }
+
+    func testSetFramePositionDoesNotCrashOnSingleFrameKernel() {
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        kernel.setFramePosition(0.0)
+        kernel.setFramePosition(7.5)  // out of range の clamp 動作テスト
+        var buf = [Float](repeating: 0, count: 64)
+        buf.withUnsafeMutableBufferPointer { ptr in
+            kernel.renderFrames(UInt32(ptr.count), into: ptr.baseAddress!)
+        }
+        // num_frames=1, gain=0 (default) なので無音
+        XCTAssertTrue(buf.allSatisfy { $0 == 0.0 })
+    }
 }
