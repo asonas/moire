@@ -99,7 +99,7 @@ float WavetableOscillator::processSample() noexcept {
   const float frame_blend_l1 = f0l1 * (1.0f - fblend) + f1l1 * fblend;
   const float out = frame_blend_l0 * (1.0f - lblend) + frame_blend_l1 * lblend;
 
-  phase_ += phase_increment_.load(std::memory_order_relaxed);
+  phase_ += phi_inc;
   while (phase_ >= 1.0) phase_ -= 1.0;
   while (phase_ < 0.0) phase_ += 1.0;
   return out;
