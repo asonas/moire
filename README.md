@@ -34,13 +34,17 @@ mise run deps-py  # numpy, scipy を --user で導入
 ```bash
 mise run ios-gen    # XcodeGen で ios/Moire.xcodeproj を生成
 mise run ios-build  # iPad Air 11-inch (M4) シミュレータ向けにビルド
-mise run ios-test   # Swift 側ユニットテスト (SineGenerator)
+mise run ios-test   # Swift 側ユニットテスト (MoireDSPKernel / MIDINote)
 mise run ios-run    # Simulator を起動して Moire を立ち上げる
 ```
 
 Simulator ウィンドウで Play ボタンをタップすると、Mac のスピーカーから 440Hz のサイン波が鳴ります。スライダーで周波数を変更できます。
 
 SourceKit-LSP に Xcode のビルド設定を渡したい場合は、`mise run ios-bsp-config` で `buildServer.json` を再生成します (初回は `brew install xcode-build-server` が必要)。
+
+### Wavetable プリセット
+
+アプリ起動後に画面上部の Wavetable Picker でプリセット (`sine_to_saw` / `saw_to_square`) を選び、Frame Position スライダーでフレーム間を連続的に補間できる。同梱の wavetable は `wavetables/` 配下の float32 WAV (Serum/Vital 互換、`clm ` チャンク付き) で、`mise run wavetables` で再生成できる。
 
 ### 実機での MIDI 入力 (任意)
 
@@ -58,5 +62,5 @@ SourceKit-LSP に Xcode のビルド設定を渡したい場合は、`mise run i
 - [x] M2: C++コアを iOS から呼ぶ (Obj-C++ ブリッジ) (`docs/superpowers/plans/2026-05-17-moire-m2-cpp-bridge.md`)
 - [x] Hardening: データレース解消 / mise タスク堅牢化 / xcbeautify / xcode-build-server (`docs/superpowers/plans/2026-05-17-moire-hardening-pre-m3.md`)
 - [x] M3: CoreMIDI 入力 (モノフォニック + 最後のノート優先) (`docs/superpowers/plans/2026-05-17-moire-m3-coremidi-input.md`)
-- [ ] M4: ウェーブテーブル `.wav` 読み込み
+- [x] M4: Wavetable `.wav` 読み込み (Serum/Vital 互換、Frame Position スライダー) (`docs/superpowers/plans/2026-05-17-moire-m4-wavetable-loading.md`)
 - [ ] M5: アンチエイリアシング + ポリ + ユニゾン
