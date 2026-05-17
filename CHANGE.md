@@ -2,6 +2,21 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M5a: アンチエイリアシング (バンドリミット mipmap) + loadWavetable RT-race 修正
+
+- 2026-05-17 merged from `feature/m5a-antialiasing`
+- 計画: [docs/superpowers/plans/2026-05-17-moire-m5a-antialiasing.md](docs/superpowers/plans/2026-05-17-moire-m5a-antialiasing.md)
+
+変更点:
+
+- `moire::WavetableOscillator` 内部を `TableSnapshot` 二面 + `std::atomic<std::size_t> active_index_` に置換。`loadWavetable` は非アクティブ面を書き換えてから release-store で公開し、`processSample` は acquire-load で active 面を読むようにした。これにより load 中の RT スレッド読み出しが non-finite / 範囲外を出さない
+- ハンドロールの radix-2 in-place 複素 FFT (`moire::fft`) を追加 (third_party ライブラリは未追加)
+- `moire::FrameMipmap` を導入。`build_band_limited_frame` が 2048-sample 1 フレームに対し 9 段の mipmap (harmonic 1..(1024 >> k)) を FFT → bin zero → IFFT で構築する
+- `processSample` を tri-linear (level × frame × phase) に拡張。mip 選択は `level_f = log2(kFrameSize * |phi_inc|)` を `[0, kNumMipLevels - 1]` にクランプし隣接 2 level を線形補間
+- 4 kHz sawtooth 再生時のスパリアスピークが期待ピーク 10% 未満 (実測 ~3%) に収まることを FFT 検証 (`test_oscillator_antialias`)
+- iOS 側 API は完全互換 (kernel/AudioEngine/ContentView 不変、`mise run ios-test` 19/19 PASS)
+- `kFrameSize` / `kMaxFrames` を `moire/frame_constants.hpp` に抽出して `mipmap.hpp` ⇄ `oscillator.hpp` の循環 include を解消
+
 ## M4: Wavetable `.wav` 読み込み (Serum/Vital 互換 + Frame Position)
 
 - 2026-05-17 merged from `feature/m4-wavetable-loading`

@@ -69,10 +69,10 @@ final class MoireDSPKernelTests: XCTestCase {
         kernel.setFrequency(0)
         kernel.resetPhase()
 
-        // 周波数 0 → 無音
+        // 周波数 0 → 無音 (band-limit FFT/IFFT 丸め誤差で 1e-6 程度の非ゼロ値は許容)
         let silent = renderBlock(kernel, frames: 100)
         for s in silent {
-            XCTAssertEqual(s, 0.0)
+            XCTAssertEqual(s, 0.0, accuracy: 1e-6)
         }
 
         // 周波数 440 に変えると非ゼロが出る
