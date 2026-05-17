@@ -102,4 +102,7 @@
 - (void)setSustain:(double)level { _synth->setSustain(level); }
 - (void)setRelease:(double)seconds { _synth->setRelease(seconds); }
 
+- (void)setUnisonCount:(int)count { _synth->setUnisonCount(count); }
+- (void)setUnisonDetuneCents:(double)cents { _synth->setUnisonDetuneCents(cents); }
+
 @end

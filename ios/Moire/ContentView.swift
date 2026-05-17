@@ -12,6 +12,8 @@ struct ContentView: View {
     @State private var decay: Double = 0.1
     @State private var sustain: Double = 0.7
     @State private var release: Double = 0.2
+    @State private var unisonCount: Int = 1
+    @State private var unisonDetune: Double = 0.0
 
     private let pianoNotes: [(label: String, midi: UInt8)] = [
         ("C4", 60), ("D4", 62), ("E4", 64), ("F4", 65),
@@ -101,6 +103,35 @@ struct ContentView: View {
             .onChange(of: decay) { _, newValue in engine.setDecay(seconds: newValue) }
             .onChange(of: sustain) { _, newValue in engine.setSustain(level: newValue) }
             .onChange(of: release) { _, newValue in engine.setRelease(seconds: newValue) }
+
+            GroupBox(label: Text("Unison")) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Count").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                        Slider(value: Binding(
+                            get: { Double(unisonCount) },
+                            set: { unisonCount = Int($0) }
+                        ), in: 1...7, step: 1)
+                        Text("\(unisonCount)")
+                            .font(.caption.monospaced())
+                            .frame(width: 70, alignment: .trailing)
+                    }
+                    .onChange(of: unisonCount) { _, newValue in
+                        engine.setUnisonCount(newValue)
+                    }
+                    HStack {
+                        Text("Detune").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                        Slider(value: $unisonDetune, in: 0...100)
+                        Text("\(Int(unisonDetune)) ¢")
+                            .font(.caption.monospaced())
+                            .frame(width: 70, alignment: .trailing)
+                    }
+                    .onChange(of: unisonDetune) { _, newValue in
+                        engine.setUnisonDetuneCents(newValue)
+                    }
+                }
+            }
+            .padding(.horizontal)
 
             HStack(spacing: 6) {
                 ForEach(pianoNotes, id: \.midi) { note in

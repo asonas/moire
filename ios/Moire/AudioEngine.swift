@@ -18,6 +18,8 @@ final class AudioEngine {
         self.kernel.setDecay(seconds: 0.1)
         self.kernel.setSustain(level: 0.7)
         self.kernel.setRelease(seconds: 0.2)
+        self.kernel.setUnisonCount(1)
+        self.kernel.setUnisonDetuneCents(0.0)
     }
 
     func start() throws {
@@ -107,6 +109,16 @@ final class AudioEngine {
     /// ADSR Release 時間 (秒)。
     func setRelease(seconds: Double) {
         kernel.setRelease(seconds: seconds)
+    }
+
+    /// Unison ボイス数 [1, 7]。
+    func setUnisonCount(_ count: Int) {
+        kernel.setUnisonCount(Int32(count))
+    }
+
+    /// Unison デチューン量 (cents) [0.0, 100.0]。
+    func setUnisonDetuneCents(_ cents: Double) {
+        kernel.setUnisonDetuneCents(cents)
     }
 
     var numFrames: Int { Int(kernel.numFrames) }

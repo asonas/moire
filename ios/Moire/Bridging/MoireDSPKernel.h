@@ -2,7 +2,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// moire::Synth (8 voice polyphonic) を内包する Obj-C++ ブリッジ。
+/// moire::Synth (24 voice polyphonic with unison support) を内包する Obj-C++ ブリッジ。
 /// Swift から見える API は init / noteOn / noteOff / allNotesOff / setGain /
 /// loadWavetableFromFile / setFramePosition / numFrames / renderFrames:into:。
 /// renderFrames:into: は AVAudioSourceNode のレンダリングコールバック内から
@@ -41,6 +41,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setDecay:(double)seconds NS_SWIFT_NAME(setDecay(seconds:));
 - (void)setSustain:(double)level NS_SWIFT_NAME(setSustain(level:));
 - (void)setRelease:(double)seconds NS_SWIFT_NAME(setRelease(seconds:));
+
+// Unison。count は [1, 7] にクランプ、cents は [0, 100] にクランプ。
+- (void)setUnisonCount:(int)count NS_SWIFT_NAME(setUnisonCount(_:));
+- (void)setUnisonDetuneCents:(double)cents NS_SWIFT_NAME(setUnisonDetuneCents(_:));
 
 @end
 
