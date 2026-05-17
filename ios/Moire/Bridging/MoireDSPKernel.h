@@ -2,8 +2,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// moire::WavetableOscillator を内包する Obj-C++ ブリッジ。
-/// Swift から見える API は init / setFrequency / resetPhase / setGain /
+/// moire::Synth (8 voice polyphonic) を内包する Obj-C++ ブリッジ。
+/// Swift から見える API は init / noteOn / noteOff / allNotesOff / setGain /
 /// loadWavetableFromFile / setFramePosition / numFrames / renderFrames:into:。
 /// renderFrames:into: は AVAudioSourceNode のレンダリングコールバック内から
 /// 1 ブロックぶん一括で呼ばれる。
@@ -12,12 +12,19 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithSampleRate:(double)sampleRate NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
-- (void)setFrequency:(double)hz;
-- (void)resetPhase;
 - (void)setGain:(float)gain;
 
+/// MIDI Note On。空きボイスがあれば割り当て、無ければ最古のボイスを stealing する。
+- (void)noteOn:(uint8_t)midi velocity:(uint8_t)velocity NS_SWIFT_NAME(noteOn(midi:velocity:));
+
+/// MIDI Note Off。指定 midi に該当する active voice を停止する。
+- (void)noteOff:(uint8_t)midi NS_SWIFT_NAME(noteOff(midi:));
+
+/// 全ボイスを停止。MIDI のオールノートオフ・パニック向け。
+- (void)allNotesOff;
+
 /// Wavetable .wav (Serum/Vital 互換) をロードする。
-/// 成功時のみ内部の WavetableOscillator を上書きし、frame_position を 0 にリセット。
+/// 成功時のみ内部の Synth を上書きし、全ボイスの frame_position を 0 にリセット。
 /// 失敗時 (read 失敗 / frame size 未推定) は kernel 状態を変えず false を返す。
 - (BOOL)loadWavetableFromFile:(NSString *)path NS_SWIFT_NAME(loadWavetable(fromFile:));
 

@@ -93,9 +93,12 @@ final class AudioEngine {
 
     var numFrames: Int { Int(kernel.numFrames) }
 
+    // NOTE: temporary last-note-priority mono routing for Task 5.
+    // Task 6 will replace this with proper noteOn/noteOff event diffing for true polyphony.
     private func applyHeldNotesToKernel() {
+        kernel.allNotesOff()
         if let note = held.current {
-            kernel.setFrequency(MIDINote.frequency(forNoteNumber: note))
+            kernel.noteOn(midi: note, velocity: 100)
             kernel.setGain(1.0)
         } else {
             kernel.setGain(0.0)

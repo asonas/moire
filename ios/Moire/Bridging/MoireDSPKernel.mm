@@ -1,7 +1,8 @@
 #import "MoireDSPKernel.h"
 
-#include <moire/oscillator.hpp>
+#include <moire/frame_constants.hpp>
 #include <moire/sine_table.hpp>
+#include <moire/synth.hpp>
 #include <moire/wav_io.hpp>
 
 #include <atomic>
@@ -9,7 +10,7 @@
 #include <vector>
 
 @implementation MoireDSPKernel {
-    std::unique_ptr<moire::WavetableOscillator> _osc;
+    std::unique_ptr<moire::Synth> _synth;
     double _sampleRate;
     std::atomic<float> _gain;
 }
@@ -18,28 +19,31 @@
     self = [super init];
     if (self) {
         _sampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
-        _osc = std::make_unique<moire::WavetableOscillator>();
-        const auto table = moire::generate_sine_table(moire::WavetableOscillator::kFrameSize);
-        _osc->loadWavetable(table, 1);
-        _osc->setSampleRate(_sampleRate);
-        _osc->setFrequency(440.0);
-        _gain.store(0.0f, std::memory_order_relaxed);
+        _synth = std::make_unique<moire::Synth>();
+        _synth->setSampleRate(_sampleRate);
+        const auto table = moire::generate_sine_table(moire::kFrameSize);
+        _synth->loadWavetable(table, 1);
+        _gain.store(1.0f, std::memory_order_relaxed);
     }
     return self;
-}
-
-- (void)setFrequency:(double)hz {
-    _osc->setFrequency(hz);
-}
-
-- (void)resetPhase {
-    _osc->resetPhase();
 }
 
 - (void)setGain:(float)gain {
     if (gain < 0.0f) gain = 0.0f;
     if (gain > 1.0f) gain = 1.0f;
     _gain.store(gain, std::memory_order_relaxed);
+}
+
+- (void)noteOn:(uint8_t)midi velocity:(uint8_t)velocity {
+    _synth->noteOn(static_cast<int>(midi), static_cast<int>(velocity));
+}
+
+- (void)noteOff:(uint8_t)midi {
+    _synth->noteOff(static_cast<int>(midi));
+}
+
+- (void)allNotesOff {
+    _synth->allNotesOff();
 }
 
 - (BOOL)loadWavetableFromFile:(NSString *)path {
@@ -65,29 +69,31 @@
 
     // frame size: clm hint があればそれ、無ければ 2048 を試す。
     std::size_t frame_size = wt.frame_size_hint > 0 ? wt.frame_size_hint
-                                                    : moire::WavetableOscillator::kFrameSize;
+                                                    : moire::kFrameSize;
     if (frame_size == 0 || mono.size() % frame_size != 0) return NO;
-    if (frame_size != moire::WavetableOscillator::kFrameSize) return NO;
+    if (frame_size != moire::kFrameSize) return NO;
     const std::size_t num_frames = mono.size() / frame_size;
-    if (num_frames == 0 || num_frames > moire::WavetableOscillator::kMaxFrames) return NO;
+    if (num_frames == 0 || num_frames > moire::kMaxFrames) return NO;
 
-    _osc->loadWavetable(mono, num_frames);
-    _osc->setFramePosition(0.0);
+    _synth->loadWavetable(mono, num_frames);
     return YES;
 }
 
 - (void)setFramePosition:(double)position {
-    _osc->setFramePosition(position);
+    _synth->setFramePosition(position);
 }
 
 - (NSUInteger)numFrames {
-    return static_cast<NSUInteger>(_osc->numFrames());
+    return static_cast<NSUInteger>(_synth->numFrames());
 }
 
 - (void)renderFrames:(uint32_t)frameCount into:(float *)buffer {
+    _synth->renderFrames(frameCount, buffer);
     const float gain = _gain.load(std::memory_order_relaxed);
-    for (uint32_t i = 0; i < frameCount; ++i) {
-        buffer[i] = _osc->processSample() * gain;
+    if (gain != 1.0f) {
+        for (uint32_t i = 0; i < frameCount; ++i) {
+            buffer[i] *= gain;
+        }
     }
 }
 

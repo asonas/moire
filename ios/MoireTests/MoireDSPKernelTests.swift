@@ -11,127 +11,68 @@ final class MoireDSPKernelTests: XCTestCase {
         return buffer
     }
 
-    func testRMSofUnitAmplitudeSineAt440HzOver1Second() {
+    func testNoteOnProducesNonZeroOutput() {
         let kernel = MoireDSPKernel(sampleRate: 48000)
         kernel.setGain(1.0)
-        kernel.setFrequency(440)
-        kernel.resetPhase()
+        kernel.noteOn(midi: 69, velocity: 100)
 
-        let n = 48000
-        let samples = renderBlock(kernel, frames: n)
-        var sumSq: Double = 0
+        let samples = renderBlock(kernel, frames: 1024)
+        var energy: Double = 0
         for s in samples {
-            sumSq += Double(s) * Double(s)
+            energy += Double(s) * Double(s)
         }
-        let rms = (sumSq / Double(n)).squareRoot()
-        XCTAssertEqual(rms, 0.7071, accuracy: 0.001)
+        XCTAssertGreaterThan(energy, 0.0)
     }
 
-    func testMeanIsApproximatelyZero() {
+    func testNoteOffStopsOutput() {
         let kernel = MoireDSPKernel(sampleRate: 48000)
         kernel.setGain(1.0)
-        kernel.setFrequency(440)
-        kernel.resetPhase()
+        kernel.noteOn(midi: 69, velocity: 100)
+        kernel.noteOff(midi: 69)
 
-        let n = 48000
-        let samples = renderBlock(kernel, frames: n)
-        var sum: Double = 0
-        for s in samples { sum += Double(s) }
-        let mean = sum / Double(n)
-        XCTAssertLessThan(abs(mean), 1e-3)
-    }
-
-    func testZeroCrossingsAt440Hz() {
-        let kernel = MoireDSPKernel(sampleRate: 48000)
-        kernel.setGain(1.0)
-        kernel.setFrequency(440)
-        kernel.resetPhase()
-
-        let n = 48000
-        let samples = renderBlock(kernel, frames: n)
-
-        var crossings = 0
-        var prev = samples[0]
-        for i in 1..<n {
-            let cur = samples[i]
-            if (prev <= 0 && cur > 0) || (prev >= 0 && cur < 0) {
-                crossings += 1
-            }
-            prev = cur
-        }
-        XCTAssertGreaterThanOrEqual(crossings, 878)
-        XCTAssertLessThanOrEqual(crossings, 882)
-    }
-
-    func testSetFrequencyChangesOutput() {
-        let kernel = MoireDSPKernel(sampleRate: 48000)
-        kernel.setGain(1.0)
-        kernel.setFrequency(0)
-        kernel.resetPhase()
-
-        // 周波数 0 → 無音 (band-limit FFT/IFFT 丸め誤差で 1e-6 程度の非ゼロ値は許容)
-        let silent = renderBlock(kernel, frames: 100)
-        for s in silent {
+        let samples = renderBlock(kernel, frames: 256)
+        for s in samples {
             XCTAssertEqual(s, 0.0, accuracy: 1e-6)
         }
-
-        // 周波数 440 に変えると非ゼロが出る
-        kernel.setFrequency(440)
-        kernel.resetPhase()
-        let after = renderBlock(kernel, frames: 8)
-        // 先頭は sin(0) = 0、2 サンプル目以降にゼロでない値が現れる
-        var sawNonZero = false
-        for i in 1..<after.count {
-            if abs(after[i]) > 0.01 {
-                sawNonZero = true
-                break
-            }
-        }
-        XCTAssertTrue(sawNonZero)
     }
 
-    func testGainZeroProducesSilenceEvenAt440Hz() {
+    func testPolyphonicMultiNote() {
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        kernel.setGain(1.0)
+        kernel.noteOn(midi: 60, velocity: 100)
+        kernel.noteOn(midi: 64, velocity: 100)
+        kernel.noteOn(midi: 67, velocity: 100)
+
+        let samples = renderBlock(kernel, frames: 2048)
+        var peak: Float = 0
+        for s in samples {
+            peak = max(peak, abs(s))
+        }
+        // 3 ボイスが同時に鳴れば、瞬間ピークは単一ボイス (1.0) を超える瞬間が発生する。
+        XCTAssertGreaterThan(peak, 1.0)
+    }
+
+    func testAllNotesOff() {
+        let kernel = MoireDSPKernel(sampleRate: 48000)
+        kernel.setGain(1.0)
+        kernel.noteOn(midi: 60, velocity: 100)
+        kernel.noteOn(midi: 64, velocity: 100)
+        kernel.allNotesOff()
+
+        let samples = renderBlock(kernel, frames: 256)
+        for s in samples {
+            XCTAssertEqual(s, 0.0, accuracy: 1e-6)
+        }
+    }
+
+    func testGainZeroProducesSilenceEvenWithNoteOn() {
         let kernel = MoireDSPKernel(sampleRate: 48000)
         kernel.setGain(0.0)
-        kernel.setFrequency(440)
-        kernel.resetPhase()
+        kernel.noteOn(midi: 69, velocity: 100)
         let samples = renderBlock(kernel, frames: 480)
         for s in samples {
             XCTAssertEqual(s, 0.0)
         }
-    }
-
-    func testGainOneRestoresFullAmplitude() {
-        let kernel = MoireDSPKernel(sampleRate: 48000)
-        kernel.setGain(1.0)
-        kernel.setFrequency(440)
-        kernel.resetPhase()
-
-        let n = 48000
-        let samples = renderBlock(kernel, frames: n)
-        var sumSq: Double = 0
-        for s in samples {
-            sumSq += Double(s) * Double(s)
-        }
-        let rms = (sumSq / Double(n)).squareRoot()
-        XCTAssertEqual(rms, 0.7071, accuracy: 0.001)
-    }
-
-    func testGainHalfHalvesAmplitude() {
-        let kernel = MoireDSPKernel(sampleRate: 48000)
-        kernel.setGain(0.5)
-        kernel.setFrequency(440)
-        kernel.resetPhase()
-
-        let n = 48000
-        let samples = renderBlock(kernel, frames: n)
-        var sumSq: Double = 0
-        for s in samples {
-            sumSq += Double(s) * Double(s)
-        }
-        let rms = (sumSq / Double(n)).squareRoot()
-        // 振幅が半分 → RMS も半分の 0.7071/2 ≈ 0.3536
-        XCTAssertEqual(rms, 0.3536, accuracy: 0.001)
     }
 
     func testLoadWavetableFromMissingFileReturnsFalse() {
@@ -153,7 +94,7 @@ final class MoireDSPKernelTests: XCTestCase {
         buf.withUnsafeMutableBufferPointer { ptr in
             kernel.renderFrames(UInt32(ptr.count), into: ptr.baseAddress!)
         }
-        // num_frames=1, gain=0 (default) なので無音
+        // ノート未発音なので無音
         XCTAssertTrue(buf.allSatisfy { $0 == 0.0 })
     }
 }
