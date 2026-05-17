@@ -32,23 +32,33 @@ TEST_CASE("Synth: noteOn produces non-zero output once a wavetable is loaded") {
   CHECK(sum_sq > 0.0);
 }
 
-TEST_CASE("Synth: noteOff stops the corresponding voice") {
+TEST_CASE("Synth: noteOff stops the corresponding voice after release") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setDecay(0.0001);
+  synth.setSustain(1.0);
+  synth.setRelease(0.0001);  // ~5 samples で 0 に到達
   auto sine = moire::generate_sine_table(moire::kFrameSize);
   synth.loadWavetable(sine, 1);
   synth.noteOn(69, 100);
   synth.noteOff(69);
-  CHECK(synth.activeVoiceCount() == 0);
 
-  std::vector<float> buf(256, 1.0f);
-  synth.renderFrames(256, buf.data());
-  for (float s : buf) CHECK(s == 0.0f);
+  std::vector<float> buf(512, 1.0f);
+  synth.renderFrames(512, buf.data());
+  // Release 完了で voice が自動解放される。
+  CHECK(synth.activeVoiceCount() == 0);
+  // 末尾 256 sample は完全に 0。
+  for (int i = 256; i < 512; ++i) CHECK(buf[i] == 0.0f);
 }
 
 TEST_CASE("Synth: polyphonic multi-note playback sums voices") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setDecay(0.0001);
+  synth.setSustain(1.0);
+  synth.setRelease(0.0001);
   auto sine = moire::generate_sine_table(moire::kFrameSize);
   synth.loadWavetable(sine, 1);
 
@@ -69,6 +79,10 @@ TEST_CASE("Synth: polyphonic multi-note playback sums voices") {
 TEST_CASE("Synth: 9th note steals the oldest voice") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setDecay(0.0001);
+  synth.setSustain(1.0);
+  synth.setRelease(0.0001);
   auto sine = moire::generate_sine_table(moire::kFrameSize);
   synth.loadWavetable(sine, 1);
 
@@ -78,17 +92,27 @@ TEST_CASE("Synth: 9th note steals the oldest voice") {
   synth.noteOn(80, 100);  // 9 個目: 最古 (midi=60) が盗まれる
   CHECK(synth.activeVoiceCount() == 8);
 
-  // 最古ノート 60 の noteOff は何もしない (もう active でない)
+  // 最古ノート 60 の noteOff は何もしない (もう active=true な midi=60 voice は存在しない)
   synth.noteOff(60);
+  // 一度 render して Release があれば完了させる (この場合は no-op だが念のため)
+  std::vector<float> warm(512);
+  synth.renderFrames(512, warm.data());
   CHECK(synth.activeVoiceCount() == 8);
-  // 80 の noteOff で voice が 1 つ消える
+
+  // 80 の noteOff で envelope.noteOff → Release → 自動解放
   synth.noteOff(80);
+  std::vector<float> tail(512);
+  synth.renderFrames(512, tail.data());
   CHECK(synth.activeVoiceCount() == 7);
 }
 
 TEST_CASE("Synth: same-note retrigger reuses the existing voice") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setDecay(0.0001);
+  synth.setSustain(1.0);
+  synth.setRelease(0.0001);
   auto sine = moire::generate_sine_table(moire::kFrameSize);
   synth.loadWavetable(sine, 1);
 
@@ -98,28 +122,39 @@ TEST_CASE("Synth: same-note retrigger reuses the existing voice") {
   CHECK(synth.activeVoiceCount() == 1);
 
   synth.noteOff(60);
+  std::vector<float> buf(512);
+  synth.renderFrames(512, buf.data());
   CHECK(synth.activeVoiceCount() == 0);
 }
 
 TEST_CASE("Synth: allNotesOff silences all voices") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setDecay(0.0001);
+  synth.setSustain(1.0);
+  synth.setRelease(0.0001);
   auto sine = moire::generate_sine_table(moire::kFrameSize);
   synth.loadWavetable(sine, 1);
 
   for (int midi = 60; midi < 60 + 5; ++midi) synth.noteOn(midi, 100);
   CHECK(synth.activeVoiceCount() == 5);
   synth.allNotesOff();
-  CHECK(synth.activeVoiceCount() == 0);
 
-  std::vector<float> buf(256, 1.0f);
-  synth.renderFrames(256, buf.data());
-  for (float s : buf) CHECK(s == 0.0f);
+  std::vector<float> buf(512, 1.0f);
+  synth.renderFrames(512, buf.data());
+  CHECK(synth.activeVoiceCount() == 0);
+  // 末尾 256 sample は完全に 0。
+  for (int i = 256; i < 512; ++i) CHECK(buf[i] == 0.0f);
 }
 
 TEST_CASE("Synth: loadWavetable propagates to all voices via shared store") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setDecay(0.0001);
+  synth.setSustain(1.0);
+  synth.setRelease(0.0001);
   // 最初は空テーブル -> 鳴らしても無音
   synth.noteOn(60, 100);
   std::vector<float> buf(256, 1.0f);
@@ -165,4 +200,106 @@ TEST_CASE("Synth: concurrent renderFrames vs noteOn stays finite") {
   stop.store(true, std::memory_order_relaxed);
   mutator.join();
   CHECK(ok);
+}
+
+TEST_CASE("Synth: envelope release leaves voice active during fade then auto-deallocates") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.001);
+  synth.setDecay(0.001);
+  synth.setSustain(0.8);
+  synth.setRelease(0.05);  // 2400 sample fade
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  std::vector<float> warm(512);
+  synth.renderFrames(512, warm.data());  // attack/decay 終了、sustain に到達
+  CHECK(synth.activeVoiceCount() == 1);
+
+  synth.noteOff(69);
+  // Release 中は active が維持される。
+  std::vector<float> mid(1024);
+  synth.renderFrames(1024, mid.data());
+  CHECK(synth.activeVoiceCount() == 1);
+
+  // Release 完了 (>2400 sample) を待つ
+  std::vector<float> tail(3000);
+  synth.renderFrames(3000, tail.data());
+  CHECK(synth.activeVoiceCount() == 0);
+}
+
+TEST_CASE("Synth: retrigger during release re-attacks") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.001);
+  synth.setDecay(0.001);
+  synth.setSustain(1.0);
+  synth.setRelease(0.5);   // 長い release
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+
+  synth.noteOn(69, 100);
+  std::vector<float> a(512);
+  synth.renderFrames(512, a.data());  // sustain
+  synth.noteOff(69);
+  std::vector<float> b(2000);
+  synth.renderFrames(2000, b.data());  // release 中
+  REQUIRE(synth.activeVoiceCount() == 1);
+
+  synth.noteOn(69, 100);  // 同 note を release 中に再トリガ
+  CHECK(synth.activeVoiceCount() == 1);  // voice 数は変わらず
+  std::vector<float> c(2000);
+  synth.renderFrames(2000, c.data());
+  // retrigger 後のサンプルが sustain 付近 (>0.5) に戻っていれば Attack を経たと判断できる。
+  float peak = 0.0f;
+  for (float s : c) peak = std::max(peak, std::abs(s));
+  CHECK(peak > 0.5f);
+}
+
+TEST_CASE("Synth: setAttack longer attack delays peak amplitude") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.05);    // 2400 sample で 0 → 1
+  synth.setDecay(0.001);
+  synth.setSustain(1.0);
+  synth.setRelease(0.001);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  // 最初の 256 sample のピーク振幅は attack の途中なので小さい
+  std::vector<float> early(256);
+  synth.renderFrames(256, early.data());
+  float early_peak = 0.0f;
+  for (float s : early) early_peak = std::max(early_peak, std::abs(s));
+  CHECK(early_peak < 0.5f);
+
+  // 4800 sample 進めて attack 完了後の sustain
+  std::vector<float> late(4800);
+  synth.renderFrames(4800, late.data());
+  float late_peak = 0.0f;
+  for (float s : late) late_peak = std::max(late_peak, std::abs(s));
+  CHECK(late_peak > 0.9f);
+}
+
+TEST_CASE("Synth: allNotesOff triggers release on all active voices") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.001);
+  synth.setDecay(0.001);
+  synth.setSustain(1.0);
+  synth.setRelease(0.01);  // 480 sample fade
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+
+  for (int midi = 60; midi < 64; ++midi) synth.noteOn(midi, 100);
+  std::vector<float> warm(512);
+  synth.renderFrames(512, warm.data());
+  CHECK(synth.activeVoiceCount() == 4);
+
+  synth.allNotesOff();
+  std::vector<float> tail(2000);
+  synth.renderFrames(2000, tail.data());
+  CHECK(synth.activeVoiceCount() == 0);
 }
