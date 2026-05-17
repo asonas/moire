@@ -1,18 +1,20 @@
 import AVFoundation
 import Foundation
 
-/// AVAudioEngine + AVAudioSourceNode + AVAudioSession の所有者。
-/// UI スレッド (`@MainActor`) から `start()` / `stop()` を呼ぶ。
-/// SourceNode のレンダリングコールバックは AudioUnit のレンダリングスレッド上で走り、
-/// その中で MoireDSPKernel.renderFrames(_:into:) を 1 回だけ呼んで 1 ブロック分のサンプルを得る。
+/// AVAudioEngine + AVAudioSourceNode + AVAudioSession の所有者 + ノート制御。
+/// UI スレッド (`@MainActor`) から `start()` / `stop()` / `noteOn` / `noteOff` を呼ぶ。
 @MainActor
 final class AudioEngine {
     private let engine = AVAudioEngine()
     private let sampleRate: Double = 48000
     private var sourceNode: AVAudioSourceNode?
     private let kernel: MoireDSPKernel
+    private var held = HeldNotes()
 
     var isRunning: Bool { engine.isRunning }
+
+    /// テスト/UI が現在押下中のノートを参照するためのスナップショット。
+    var currentNote: UInt8? { held.current }
 
     init() {
         self.kernel = MoireDSPKernel(sampleRate: 48000)
@@ -33,7 +35,7 @@ final class AudioEngine {
                 guard let buf = abl.first, let raw = buf.mData else { return noErr }
                 let ptr = raw.assumingMemoryBound(to: Float.self)
                 self.kernel.renderFrames(frameCount, into: ptr)
-                // -6 dB ヘッドルーム (M1 と同じ。kernel は振幅 1.0 を返すので呼び出し側で減衰)
+                // -6 dB ヘッドルーム
                 for i in 0..<Int(frameCount) {
                     ptr[i] *= 0.5
                 }
@@ -54,7 +56,35 @@ final class AudioEngine {
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
     }
 
+    /// MIDI Note On。velocity は M3 では使わないが API 互換のため受け取る。
+    func noteOn(midi: UInt8, velocity: UInt8 = 100) {
+        held.noteOn(midi)
+        applyHeldNotesToKernel()
+    }
+
+    /// MIDI Note Off。
+    func noteOff(midi: UInt8) {
+        held.noteOff(midi)
+        applyHeldNotesToKernel()
+    }
+
+    /// 全ノートを停止。MIDI のオールノートオフ・パニック向け。
+    func allNotesOff() {
+        held.reset()
+        applyHeldNotesToKernel()
+    }
+
+    // Task 5 で ContentView 書き換えとともに削除する一時メソッド。
     func setFrequency(_ hz: Double) {
         kernel.setFrequency(hz)
+    }
+
+    private func applyHeldNotesToKernel() {
+        if let note = held.current {
+            kernel.setFrequency(MIDINote.frequency(forNoteNumber: note))
+            kernel.setGain(1.0)
+        } else {
+            kernel.setGain(0.0)
+        }
     }
 }
