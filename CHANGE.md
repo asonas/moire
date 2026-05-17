@@ -2,6 +2,21 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M3: CoreMIDI 入力 (モノフォニック + 最後のノート優先)
+
+- 2026-05-17 merged from `feature/m3-coremidi-input`
+- 計画: [docs/superpowers/plans/2026-05-17-moire-m3-coremidi-input.md](docs/superpowers/plans/2026-05-17-moire-m3-coremidi-input.md)
+
+変更点:
+
+- `MoireDSPKernel` に `std::atomic<float> gain_` と `setGain:` を追加、`renderFrames:into:` で gain を適用。デフォルト 0.0 で起動時無音
+- Swift `MIDINote` (note → freq) と `HeldNotes` (last-note priority スタック) を実装、9 件の XCTest で振る舞いを検証
+- `AudioEngine` に `noteOn(midi:velocity:)` / `noteOff(midi:)` / `allNotesOff()` API を追加、`HeldNotes` を内部状態として保持。旧 `setFrequency(_:)` は削除
+- `MIDIInputManager` が `MIDIClientRef` + `MIDIPortRef` を所有、`MIDIInputPortCreateWithBlock` で全 MIDI ソースを購読し Note On/Off を MainActor closure に流す
+- `ContentView` を周波数スライダー + Play/Stop から、ピアノキー (C4-C5, 8 鍵) + MIDI ステータス + Panic ボタンに変更。アプリ起動時に AudioEngine と MIDIInputManager を自動 start
+- iPad Air 11-inch (M4) シミュレータでピアノキー操作と last-note priority 動作を実地確認済み
+- 実機 USB MIDI / Network MIDI Session 経由の接続手順は README に追記
+
 ## Hardening (Pre-M3)
 
 - 2026-05-17 merged from `feature/hardening-pre-m3`
