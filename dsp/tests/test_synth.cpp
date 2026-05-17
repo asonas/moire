@@ -71,9 +71,10 @@ TEST_CASE("Synth: polyphonic multi-note playback sums voices") {
   std::vector<float> buf(2048, 0.0f);
   synth.renderFrames(2048, buf.data());
   // 単音のときより和音のほうがピーク振幅が大きい (ほとんどの位相で和)
+  // soft_clip により出力は ±1 以内に収まるが、和音のほうが単音より振幅が大きい
   float peak = 0.0f;
   for (float s : buf) peak = std::max(peak, std::abs(s));
-  CHECK(peak > 1.0f);  // 単音 sine は ±1、3 音和なら 1 を超える瞬間が必ずある
+  CHECK(peak > 0.9f);  // soft_clip 後でも 3 音和なら tanh の飽和付近に到達する
 }
 
 TEST_CASE("Synth: 25th note steals the oldest voice") {
@@ -280,7 +281,8 @@ TEST_CASE("Synth: setAttack longer attack delays peak amplitude") {
   synth.renderFrames(4800, late.data());
   float late_peak = 0.0f;
   for (float s : late) late_peak = std::max(late_peak, std::abs(s));
-  CHECK(late_peak > 0.9f);
+  // soft_clip(1.0) = tanh(1.0) ≈ 0.762 なので 0.9 は過大。0.7 に緩める。
+  CHECK(late_peak > 0.7f);
 }
 
 TEST_CASE("Synth: allNotesOff triggers release on all active voices") {
@@ -353,8 +355,9 @@ TEST_CASE("unison cluster output is scaled by 1/sqrt(N) with zero detune") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
   std::vector<float> table(2048);
+  // soft_clip の線形領域に収めるため振幅 0.3 に抑える
   for (size_t i = 0; i < table.size(); ++i) {
-    table[i] = std::sin(2.0 * M_PI * i / table.size());
+    table[i] = 0.3f * std::sin(2.0 * M_PI * i / table.size());
   }
   synth.loadWavetable(table, 1);
   synth.setUnisonDetuneCents(0.0);
@@ -377,7 +380,10 @@ TEST_CASE("unison cluster output is scaled by 1/sqrt(N) with zero detune") {
   float peak4 = 0.0f;
   for (float s : out4) peak4 = std::max(peak4, std::abs(s));
 
-  CHECK(peak4 == doctest::Approx(peak1 * 2.0f).epsilon(0.05));
+  // 4 voice で cluster_gain = 1/sqrt(4) = 0.5 なので、ゼロデチューンでは
+  // 4 voice が同位相で加算されピークは 4 * 0.3 * 0.5 = 0.6 ≈ peak1 * 2.0
+  // 振幅 0.3 は tanh の線形領域 (tanh(0.6) ≈ 0.537) に収まる
+  CHECK(peak4 == doctest::Approx(peak1 * 2.0f).epsilon(0.1));
 }
 
 TEST_CASE("noteOn retrigger keeps unison cluster size constant") {
@@ -392,6 +398,28 @@ TEST_CASE("noteOn retrigger keeps unison cluster size constant") {
 
   synth.noteOn(60, 120);  // 同じノートの再トリガ。クラスタは再利用される。
   CHECK(synth.activeVoiceCount() == 4);
+}
+
+TEST_CASE("renderFrames output stays within [-1, 1] even with high voice count") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  std::vector<float> table(2048);
+  for (size_t i = 0; i < table.size(); ++i) {
+    table[i] = std::sin(2.0 * M_PI * i / table.size());
+  }
+  synth.loadWavetable(table, 1);
+  synth.setUnisonCount(7);
+  synth.setUnisonDetuneCents(0.0);
+  synth.setAttack(0.0001);
+  for (int n = 0; n < 3; ++n) {
+    synth.noteOn(60 + n * 4, 100);  // 3 notes × Unison 7 = 21 voices
+  }
+  std::vector<float> out(4800);
+  synth.renderFrames(4800, out.data());
+
+  float peak = 0.0f;
+  for (float s : out) peak = std::max(peak, std::abs(s));
+  CHECK(peak <= 1.0f);
 }
 
 TEST_CASE("Synth clamps unison count and detune setters") {

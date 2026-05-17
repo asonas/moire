@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "moire/soft_clip.hpp"
 
 namespace moire {
 
@@ -175,7 +176,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
         slot.active.store(false, std::memory_order_release);
       }
     }
-    out[i] = sum;
+    out[i] = soft_clip(sum);
   }
 }
 
