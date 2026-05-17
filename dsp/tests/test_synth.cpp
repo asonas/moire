@@ -76,7 +76,7 @@ TEST_CASE("Synth: polyphonic multi-note playback sums voices") {
   CHECK(peak > 1.0f);  // 単音 sine は ±1、3 音和なら 1 を超える瞬間が必ずある
 }
 
-TEST_CASE("Synth: 9th note steals the oldest voice") {
+TEST_CASE("Synth: 25th note steals the oldest voice") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
   synth.setAttack(0.0001);
@@ -86,24 +86,24 @@ TEST_CASE("Synth: 9th note steals the oldest voice") {
   auto sine = moire::generate_sine_table(moire::kFrameSize);
   synth.loadWavetable(sine, 1);
 
-  for (int midi = 60; midi < 60 + 8; ++midi) synth.noteOn(midi, 100);
-  CHECK(synth.activeVoiceCount() == 8);
+  for (int midi = 60; midi < 60 + 24; ++midi) synth.noteOn(midi, 100);
+  CHECK(synth.activeVoiceCount() == 24);
 
-  synth.noteOn(80, 100);  // 9 個目: 最古 (midi=60) が盗まれる
-  CHECK(synth.activeVoiceCount() == 8);
+  synth.noteOn(100, 100);  // 25 個目: 最古 (midi=60) が盗まれる
+  CHECK(synth.activeVoiceCount() == 24);
 
   // 最古ノート 60 の noteOff は何もしない (もう active=true な midi=60 voice は存在しない)
   synth.noteOff(60);
   // 一度 render して Release があれば完了させる (この場合は no-op だが念のため)
   std::vector<float> warm(512);
   synth.renderFrames(512, warm.data());
-  CHECK(synth.activeVoiceCount() == 8);
+  CHECK(synth.activeVoiceCount() == 24);
 
-  // 80 の noteOff で envelope.noteOff → Release → 自動解放
-  synth.noteOff(80);
+  // 100 の noteOff で envelope.noteOff → Release → 自動解放
+  synth.noteOff(100);
   std::vector<float> tail(512);
   synth.renderFrames(512, tail.data());
-  CHECK(synth.activeVoiceCount() == 7);
+  CHECK(synth.activeVoiceCount() == 23);
 }
 
 TEST_CASE("Synth: same-note retrigger reuses the existing voice") {
@@ -302,4 +302,19 @@ TEST_CASE("Synth: allNotesOff triggers release on all active voices") {
   std::vector<float> tail(2000);
   synth.renderFrames(2000, tail.data());
   CHECK(synth.activeVoiceCount() == 0);
+}
+
+TEST_CASE("Synth steals oldest voice once all 24 voices are active") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  std::vector<float> table(2048, 0.0f);
+  synth.loadWavetable(table, 1);
+
+  for (int i = 0; i < 24; ++i) {
+    synth.noteOn(40 + i, 100);
+  }
+  CHECK(synth.activeVoiceCount() == 24);
+
+  synth.noteOn(80, 100);
+  CHECK(synth.activeVoiceCount() == 24);
 }

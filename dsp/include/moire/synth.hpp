@@ -14,7 +14,7 @@ namespace moire {
 
 class Synth {
  public:
-  static constexpr std::size_t kNumVoices = 8;
+  static constexpr std::size_t kNumVoices = 24;
 
   Synth();
   Synth(const Synth&) = delete;
