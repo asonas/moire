@@ -29,22 +29,22 @@ void Envelope::setReleaseSeconds(double s) noexcept {
 }
 
 void Envelope::noteOn() noexcept {
-  note_on_pending_.store(true, std::memory_order_relaxed);
+  pending_.store(Pending::NoteOn, std::memory_order_relaxed);
 }
 
 void Envelope::noteOff() noexcept {
-  note_off_pending_.store(true, std::memory_order_relaxed);
+  pending_.store(Pending::NoteOff, std::memory_order_relaxed);
 }
 
 float Envelope::tick() noexcept {
-  // consume pending flags
-  if (note_on_pending_.exchange(false, std::memory_order_relaxed)) {
+  // consume pending event (last-wins: store() overwrites any earlier event)
+  const Pending event = pending_.exchange(Pending::None, std::memory_order_relaxed);
+  if (event == Pending::NoteOn) {
     stage_ = Stage::Attack;
     level_ = 0.0;
     const double attack_sec = attack_sec_.load(std::memory_order_relaxed);
     attack_slope_ = 1.0 / (attack_sec * sample_rate_);
-  }
-  if (note_off_pending_.exchange(false, std::memory_order_relaxed)) {
+  } else if (event == Pending::NoteOff) {
     if (stage_ != Stage::Idle) {
       stage_ = Stage::Release;
       const double release_sec = release_sec_.load(std::memory_order_relaxed);

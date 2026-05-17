@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 
 namespace moire {
 
@@ -9,6 +10,7 @@ namespace moire {
 class Envelope {
  public:
   enum class Stage { Idle, Attack, Decay, Sustain, Release };
+  enum class Pending : std::uint8_t { None = 0, NoteOn = 1, NoteOff = 2 };
 
   Envelope() = default;
 
@@ -37,9 +39,8 @@ class Envelope {
   std::atomic<double> sustain_level_{0.7};
   std::atomic<double> release_sec_{0.2};
 
-  // UI → RT 一方向トリガ
-  std::atomic<bool> note_on_pending_{false};
-  std::atomic<bool> note_off_pending_{false};
+  // UI → RT 一方向コマンド。後勝ちセマンティクス: store() で前のイベントを上書きする。
+  std::atomic<Pending> pending_{Pending::None};
 
   // RT thread exclusive
   double sample_rate_ = 48000.0;
