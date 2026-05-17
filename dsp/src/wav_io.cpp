@@ -244,8 +244,10 @@ WavetableData read_wavetable(std::string_view path) {
 
     if (std::memcmp(hdr.data(), "data", 4) == 0) {
       if (!fmt_seen) return WavetableData{};
+      const bool ok_int = (fmt_code == 1) && (bits == 16 || bits == 24 || bits == 32);
+      const bool ok_flt = (fmt_code == 3) && (bits == 32);
+      if (!ok_int && !ok_flt) return WavetableData{};
       const std::size_t bytes_per_sample = bits / 8;
-      if (bytes_per_sample == 0) return WavetableData{};
       const std::size_t n = size / bytes_per_sample;
       out.samples.resize(n);
 
@@ -254,13 +256,7 @@ WavetableData read_wavetable(std::string_view path) {
       if (!f) return WavetableData{};
       for (std::size_t i = 0; i < n; ++i) {
         const std::uint8_t* p = raw.data() + i * bytes_per_sample;
-        if (fmt_code == 1) {
-          out.samples[i] = decode_pcm_int(p, bits);
-        } else if (fmt_code == 3 && bits == 32) {
-          out.samples[i] = decode_float32(p);
-        } else {
-          return WavetableData{};
-        }
+        out.samples[i] = ok_int ? decode_pcm_int(p, bits) : decode_float32(p);
       }
       return out;
     }
