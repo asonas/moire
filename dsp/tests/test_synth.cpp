@@ -349,6 +349,37 @@ TEST_CASE("noteOff releases all voices in a unison cluster") {
   CHECK(synth.activeVoiceCount() == 0);
 }
 
+TEST_CASE("unison cluster output is scaled by 1/sqrt(N) with zero detune") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  std::vector<float> table(2048);
+  for (size_t i = 0; i < table.size(); ++i) {
+    table[i] = std::sin(2.0 * M_PI * i / table.size());
+  }
+  synth.loadWavetable(table, 1);
+  synth.setUnisonDetuneCents(0.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(0.0001);
+
+  synth.setUnisonCount(1);
+  synth.noteOn(69, 100);
+  std::vector<float> out1(4800);
+  synth.renderFrames(4800, out1.data());
+  float peak1 = 0.0f;
+  for (float s : out1) peak1 = std::max(peak1, std::abs(s));
+  synth.allNotesOff();
+  for (int i = 0; i < 200; ++i) synth.renderFrames(out1.size(), out1.data());
+
+  synth.setUnisonCount(4);
+  synth.noteOn(69, 100);
+  std::vector<float> out4(4800);
+  synth.renderFrames(4800, out4.data());
+  float peak4 = 0.0f;
+  for (float s : out4) peak4 = std::max(peak4, std::abs(s));
+
+  CHECK(peak4 == doctest::Approx(peak1 * 2.0f).epsilon(0.05));
+}
+
 TEST_CASE("Synth clamps unison count and detune setters") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);

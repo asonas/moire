@@ -178,7 +178,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
     for (auto& slot : voices_) {
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
-      sum += slot.voice.processSample(store_) * env_level;
+      sum += slot.voice.processSample(store_) * env_level * slot.cluster_gain;
       if (slot.envelope.isIdle()) {
         // Release 完了。voice を解放。next allocateVoice がここを拾う。
         slot.active.store(false, std::memory_order_release);
