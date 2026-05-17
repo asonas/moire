@@ -5,6 +5,9 @@ python = "3.12"
 xcodegen = "2.42"
 xcbeautify = "2.16"
 
+# xcode-build-server は mise registry に無いため `brew install xcode-build-server` で導入する。
+# SourceKit-LSP が Xcode のビルド設定を参照し、Swift 補完精度を上げる用途。
+
 # clang-format は Homebrew (`brew install clang-format`) の系を使う想定。
 # mise で LLVM 全体を引くと重く、Xcode 同梱の clang とも食い合うため避ける。
 #
@@ -77,6 +80,11 @@ run = """
 set -o pipefail
 xcodebuild test -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M4)' | xcbeautify --quiet --disable-colored-output
 """
+
+[tasks.ios-bsp-config]
+description = "Generate buildServer.json so SourceKit-LSP can read Xcode build settings (requires `brew install xcode-build-server`)"
+depends = ["ios-gen"]
+run = "xcode-build-server config -project ios/Moire.xcodeproj -scheme Moire"
 
 [tasks.ios-run]
 description = "Boot iPad simulator (or reuse a booted one), install Moire, and launch it."
