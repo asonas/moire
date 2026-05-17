@@ -4,14 +4,14 @@
 #include <cstddef>
 #include <span>
 
-#include "moire/oscillator.hpp"
+#include "moire/frame_constants.hpp"
 
 namespace moire {
 
 inline constexpr std::size_t kNumMipLevels = 9;
 
 struct FrameMipmap {
-  std::array<std::array<float, WavetableOscillator::kFrameSize>, kNumMipLevels> levels{};
+  std::array<std::array<float, kFrameSize>, kNumMipLevels> levels{};
 };
 
 // 1 フレーム (kFrameSize サンプル) から 9 段のバンド制限 mipmap を構築する。

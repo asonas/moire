@@ -6,12 +6,14 @@
 #include <span>
 #include <vector>
 
+#include "moire/frame_constants.hpp"
+
 namespace moire {
 
 class WavetableOscillator {
 public:
-  static constexpr std::size_t kFrameSize = 2048;
-  static constexpr std::size_t kMaxFrames = 256;
+  static constexpr std::size_t kFrameSize = moire::kFrameSize;
+  static constexpr std::size_t kMaxFrames = moire::kMaxFrames;
 
   WavetableOscillator();
 

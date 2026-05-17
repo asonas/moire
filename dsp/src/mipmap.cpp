@@ -4,12 +4,12 @@
 #include <vector>
 
 #include "moire/fft.hpp"
-#include "moire/oscillator.hpp"
+#include "moire/frame_constants.hpp"
 
 namespace moire {
 
 void build_band_limited_frame(std::span<const float> input, FrameMipmap& out) noexcept {
-  constexpr std::size_t N = WavetableOscillator::kFrameSize;
+  constexpr std::size_t N = kFrameSize;
 
   // 不正入力: 全レベルを 0 で埋めて終了。
   if (input.size() < N) {
