@@ -109,7 +109,7 @@ TEST_CASE("read_wavetable: parses IEEE float32 PCM with clm chunk") {
     put_u32(bits);
   };
 
-  const char clm_body[] = "<!>2048 10";  // 10 bytes, frame size = 2048
+  const char clm_body[] = "<!>2048 10";  // clm payload: 10 bytes, parses to frame_size=2048
   const std::uint32_t clm_size = 10;
   const std::uint32_t data_bytes = 4 * 4;  // 4 float samples
   const std::uint32_t riff_size =
