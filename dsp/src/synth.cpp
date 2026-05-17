@@ -101,15 +101,6 @@ Synth::VoiceSlot& Synth::allocateVoice() noexcept {
   return *oldest;
 }
 
-Synth::VoiceSlot* Synth::findActiveByNote(int midi) noexcept {
-  for (auto& slot : voices_) {
-    if (slot.active.load(std::memory_order_acquire) && slot.midi_note == midi) {
-      return &slot;
-    }
-  }
-  return nullptr;
-}
-
 void Synth::noteOn(int midi, int velocity) noexcept {
   (void)velocity;
   if (midi < 0 || midi > 127) return;

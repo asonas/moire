@@ -60,7 +60,6 @@ class Synth {
   };
 
   VoiceSlot& allocateVoice() noexcept;
-  VoiceSlot* findActiveByNote(int midi) noexcept;
 
   template <typename F>
   void forEachActiveByNote(int midi, F&& fn) noexcept {
