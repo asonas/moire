@@ -42,6 +42,15 @@ Simulator ウィンドウで Play ボタンをタップすると、Mac のスピ
 
 SourceKit-LSP に Xcode のビルド設定を渡したい場合は、`mise run ios-bsp-config` で `buildServer.json` を再生成します (初回は `brew install xcode-build-server` が必要)。
 
+### 実機での MIDI 入力 (任意)
+
+シミュレータでは外部 USB MIDI デバイスが見えない (CoreMIDI のシミュレータ実装が限定的) ため、実機接続をしたい場合は以下のいずれか:
+
+1. **USB MIDI キーボード + USB-C カメラアダプタ (iPad)**: iPad の USB-C ポートに USB MIDI キーボードを直挿しすると CoreMIDI から自動で見える。アプリ起動後 `MIDI sources` の数字が増えていれば接続成功。鍵盤を弾くと Moire の音が鳴る。
+2. **Mac の Audio MIDI Setup で Network MIDI Session を有効化 → 同じネットワーク上の iPad に流す**: macOS の Audio MIDI Setup.app で `Network` セッションを開き有効化、Bonjour 経由でデバイスを連結。iPad の Moire が `MIDI sources: 1+` を表示すれば接続済み。Mac 上の DAW から Network Session に出力するとアプリに届く。
+
+接続が確立すると、画面上の `last event` 行に `MIDI ON 60 v100` 等が表示される。
+
 ## Status
 
 - [x] M0: 純粋C++ DSPコア + CLI (`docs/superpowers/plans/2026-05-16-moire-m0-dsp-core.md`)
