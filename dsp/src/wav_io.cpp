@@ -145,4 +145,130 @@ WavData read_wav_pcm16(std::string_view path) {
   return out;
 }
 
+namespace {
+
+std::size_t parse_clm_frame_size(const std::vector<std::uint8_t>& body) noexcept {
+  // Serum / Vital の "clm " チャンクは通常 ASCII で "<!>2048 ..." のように始まる。
+  // 数字が出てくる最初の連続部分を 10 進整数として読む。
+  std::string s(body.begin(), body.end());
+  std::size_t i = 0;
+  while (i < s.size() && (s[i] < '0' || s[i] > '9')) ++i;
+  std::size_t value = 0;
+  bool any = false;
+  while (i < s.size() && s[i] >= '0' && s[i] <= '9') {
+    value = value * 10 + static_cast<std::size_t>(s[i] - '0');
+    ++i;
+    any = true;
+  }
+  return any ? value : 0;
+}
+
+float decode_pcm_int(const std::uint8_t* p, std::uint16_t bits) noexcept {
+  if (bits == 16) {
+    auto raw = static_cast<std::int16_t>(
+        static_cast<std::uint16_t>(p[0]) | (static_cast<std::uint16_t>(p[1]) << 8));
+    return static_cast<float>(raw) / 32768.0f;
+  }
+  if (bits == 24) {
+    std::int32_t raw = static_cast<std::int32_t>(
+        static_cast<std::uint32_t>(p[0]) |
+        (static_cast<std::uint32_t>(p[1]) << 8) |
+        (static_cast<std::uint32_t>(p[2]) << 16));
+    if (raw & 0x800000) raw |= static_cast<std::int32_t>(0xFF000000u);  // sign extend
+    return static_cast<float>(raw) / static_cast<float>(1 << 23);
+  }
+  if (bits == 32) {
+    auto raw = static_cast<std::int32_t>(
+        static_cast<std::uint32_t>(p[0]) |
+        (static_cast<std::uint32_t>(p[1]) << 8) |
+        (static_cast<std::uint32_t>(p[2]) << 16) |
+        (static_cast<std::uint32_t>(p[3]) << 24));
+    return static_cast<float>(raw) / 2147483648.0f;
+  }
+  return 0.0f;
+}
+
+float decode_float32(const std::uint8_t* p) noexcept {
+  std::uint32_t bits = static_cast<std::uint32_t>(p[0]) |
+                       (static_cast<std::uint32_t>(p[1]) << 8) |
+                       (static_cast<std::uint32_t>(p[2]) << 16) |
+                       (static_cast<std::uint32_t>(p[3]) << 24);
+  float v;
+  std::memcpy(&v, &bits, 4);
+  return v;
+}
+
+}  // namespace
+
+WavetableData read_wavetable(std::string_view path) {
+  WavetableData out;
+  std::ifstream f(std::string(path), std::ios::binary);
+  if (!f) return out;
+
+  std::array<std::uint8_t, 12> riff{};
+  f.read(reinterpret_cast<char*>(riff.data()), riff.size());
+  if (!f) return out;
+  if (std::memcmp(riff.data() + 0, "RIFF", 4) != 0) return out;
+  if (std::memcmp(riff.data() + 8, "WAVE", 4) != 0) return out;
+
+  bool fmt_seen = false;
+  std::uint16_t bits = 0;
+  std::uint16_t fmt_code = 0;
+  while (f) {
+    std::array<std::uint8_t, 8> hdr{};
+    f.read(reinterpret_cast<char*>(hdr.data()), hdr.size());
+    if (!f) break;
+    const std::uint32_t size = read_le_u32(hdr.data() + 4);
+
+    if (std::memcmp(hdr.data(), "fmt ", 4) == 0) {
+      std::vector<std::uint8_t> body(size);
+      f.read(reinterpret_cast<char*>(body.data()), size);
+      if (!f || size < 16) return WavetableData{};
+      fmt_code = read_le_u16(body.data() + 0);
+      out.channels = read_le_u16(body.data() + 2);
+      out.sample_rate = read_le_u32(body.data() + 4);
+      bits = read_le_u16(body.data() + 14);
+      fmt_seen = true;
+      if (size % 2 == 1) f.ignore(1);
+      continue;
+    }
+
+    if (std::memcmp(hdr.data(), "clm ", 4) == 0) {
+      std::vector<std::uint8_t> body(size);
+      f.read(reinterpret_cast<char*>(body.data()), size);
+      if (!f) return WavetableData{};
+      out.frame_size_hint = parse_clm_frame_size(body);
+      if (size % 2 == 1) f.ignore(1);
+      continue;
+    }
+
+    if (std::memcmp(hdr.data(), "data", 4) == 0) {
+      if (!fmt_seen) return WavetableData{};
+      const std::size_t bytes_per_sample = bits / 8;
+      if (bytes_per_sample == 0) return WavetableData{};
+      const std::size_t n = size / bytes_per_sample;
+      out.samples.resize(n);
+
+      std::vector<std::uint8_t> raw(size);
+      f.read(reinterpret_cast<char*>(raw.data()), size);
+      if (!f) return WavetableData{};
+      for (std::size_t i = 0; i < n; ++i) {
+        const std::uint8_t* p = raw.data() + i * bytes_per_sample;
+        if (fmt_code == 1) {
+          out.samples[i] = decode_pcm_int(p, bits);
+        } else if (fmt_code == 3 && bits == 32) {
+          out.samples[i] = decode_float32(p);
+        } else {
+          return WavetableData{};
+        }
+      }
+      return out;
+    }
+
+    f.ignore(size);
+    if (size % 2 == 1) f.ignore(1);
+  }
+  return WavetableData{};
+}
+
 }  // namespace moire
