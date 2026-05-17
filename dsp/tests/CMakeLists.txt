@@ -13,6 +13,7 @@ add_executable(moire_tests
   test_sine_table.cpp
   test_oscillator.cpp
   test_fft.cpp
+  test_mipmap.cpp
 )
 target_link_libraries(moire_tests PRIVATE moire_dsp doctest::doctest)
 target_compile_options(moire_tests PRIVATE -Wall -Wextra -Wpedantic)
