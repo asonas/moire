@@ -380,6 +380,20 @@ TEST_CASE("unison cluster output is scaled by 1/sqrt(N) with zero detune") {
   CHECK(peak4 == doctest::Approx(peak1 * 2.0f).epsilon(0.05));
 }
 
+TEST_CASE("noteOn retrigger keeps unison cluster size constant") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.setUnisonCount(4);
+
+  synth.noteOn(60, 100);
+  CHECK(synth.activeVoiceCount() == 4);
+
+  synth.noteOn(60, 120);  // 同じノートの再トリガ。クラスタは再利用される。
+  CHECK(synth.activeVoiceCount() == 4);
+}
+
 TEST_CASE("Synth clamps unison count and detune setters") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
