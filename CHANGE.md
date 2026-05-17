@@ -2,6 +2,21 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M5c: ADSR エンベロープ (linear 4 stage、note-off click 除去)
+
+- 2026-05-17 merged from `feature/m5c-adsr`
+- 計画: [docs/superpowers/plans/2026-05-17-moire-m5c-adsr.md](docs/superpowers/plans/2026-05-17-moire-m5c-adsr.md)
+
+変更点:
+
+- 新規 `moire::Envelope` クラスを追加。線形 4 stage (Attack / Decay / Sustain / Release) を `tick()` で進める。Main thread は atomic param + pending flag のみを書き換え、RT thread の `tick()` が flag を消費しながら stage を遷移する設計で、非アトミック内部状態 (stage_/level_) を RT thread 専有に保つ
+- `Synth::VoiceSlot` に `Envelope envelope` を追加。`renderFrames` は voice 出力に envelope level を乗算し、`envelope.isIdle()` 到達で `active=false` を RT 側から release-store する
+- `Synth::noteOff` は即時 active=false ではなく `envelope.noteOff()` で Release stage に遷移させ、`midi_note` は Release 中も保持する。これにより note-off 時の click が消え、Release 中の retrigger も自然な再アタックになる
+- `Synth` / `MoireDSPKernel` に `setAttack:` / `setDecay:` / `setSustain:` / `setRelease:` API を追加。AudioEngine の Swift ラッパー経由で ContentView の 4 スライダーから操作できる
+- 既存 `test_synth.cpp` を envelope-aware に書き換え (release を 0.0001s に設定して即時 silence をテスト)、envelope 固有の挙動 (release fade、retrigger、attack ramp、allNotesOff broadcast) のテストを 4 件追加
+- DSP 49 件 + iOS 15 件すべて PASS、`-Werror` clean
+- 既知トレードオフ: Sustain 中に setSustain 値を変えても、現在の note の sustain level には反映されず、次の Attack→Decay 遷移で初めて反映される (cached_sustain は Decay 開始時にキャプチャする実装のため)
+
 ## M5b: ポリフォニー (8 voice voice manager)
 
 - 2026-05-17 merged from `feature/m5b-polyphony`
