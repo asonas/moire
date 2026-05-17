@@ -97,4 +97,9 @@
     }
 }
 
+- (void)setAttack:(double)seconds { _synth->setAttack(seconds); }
+- (void)setDecay:(double)seconds { _synth->setDecay(seconds); }
+- (void)setSustain:(double)level { _synth->setSustain(level); }
+- (void)setRelease:(double)seconds { _synth->setRelease(seconds); }
+
 @end

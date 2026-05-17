@@ -36,6 +36,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)renderFrames:(uint32_t)frameCount into:(float *)buffer NS_SWIFT_NAME(renderFrames(_:into:));
 
+// ADSR (秒、sustain は 0..1)。値はすべての voice の envelope に伝搬する。
+- (void)setAttack:(double)seconds NS_SWIFT_NAME(setAttack(seconds:));
+- (void)setDecay:(double)seconds NS_SWIFT_NAME(setDecay(seconds:));
+- (void)setSustain:(double)level NS_SWIFT_NAME(setSustain(level:));
+- (void)setRelease:(double)seconds NS_SWIFT_NAME(setRelease(seconds:));
+
 @end
 
 NS_ASSUME_NONNULL_END
