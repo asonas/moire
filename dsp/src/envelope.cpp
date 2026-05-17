@@ -74,7 +74,7 @@ float Envelope::tick() noexcept {
       }
       break;
     case Stage::Sustain:
-      // hold cached_sustain_; param 変更は次の Attack→Decay 遷移で反映する
+      cached_sustain_ = sustain_level_.load(std::memory_order_relaxed);
       level_ = cached_sustain_;
       break;
     case Stage::Release:

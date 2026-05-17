@@ -98,3 +98,53 @@ TEST_CASE("Envelope: noteOff while still in Attack still reaches Idle eventually
   CHECK(after == doctest::Approx(0.0f).epsilon(1e-3));
   CHECK(env.isIdle());
 }
+
+TEST_CASE("latest event wins when noteOff then noteOn in same block") {
+  moire::Envelope env;
+  env.setSampleRate(48000.0);
+  env.setAttackSeconds(0.001);
+  env.setDecaySeconds(0.001);
+  env.setReleaseSeconds(0.001);
+
+  env.noteOn();
+  for (int i = 0; i < 200; ++i) env.tick();
+  REQUIRE(env.stage() == moire::Envelope::Stage::Sustain);
+
+  env.noteOff();
+  env.noteOn();
+  env.tick();
+  CHECK(env.stage() == moire::Envelope::Stage::Attack);
+}
+
+TEST_CASE("latest event wins when noteOn then noteOff in same block") {
+  moire::Envelope env;
+  env.setSampleRate(48000.0);
+  env.setAttackSeconds(0.001);
+  env.setDecaySeconds(0.001);
+  env.setReleaseSeconds(0.001);
+
+  env.noteOn();
+  for (int i = 0; i < 200; ++i) env.tick();
+
+  env.noteOn();
+  env.noteOff();
+  env.tick();
+  CHECK(env.stage() == moire::Envelope::Stage::Release);
+}
+
+TEST_CASE("sustain level changes while in Sustain stage are reflected live") {
+  moire::Envelope env;
+  env.setSampleRate(48000.0);
+  env.setAttackSeconds(0.001);
+  env.setDecaySeconds(0.001);
+  env.setSustainLevel(0.5);
+  env.setReleaseSeconds(0.001);
+
+  env.noteOn();
+  for (int i = 0; i < 200; ++i) env.tick();
+  REQUIRE(env.stage() == moire::Envelope::Stage::Sustain);
+  CHECK(env.tick() == doctest::Approx(0.5).epsilon(1e-6));
+
+  env.setSustainLevel(0.2);
+  CHECK(env.tick() == doctest::Approx(0.2).epsilon(1e-6));
+}
