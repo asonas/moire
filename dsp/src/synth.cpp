@@ -1,5 +1,6 @@
 #include "moire/synth.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace moire {
@@ -58,6 +59,15 @@ void Synth::setSustain(double level) noexcept {
 
 void Synth::setRelease(double seconds) noexcept {
   for (auto& slot : voices_) slot.envelope.setReleaseSeconds(seconds);
+}
+
+void Synth::setUnisonCount(int count) noexcept {
+  const int clamped = std::clamp(count, 1, static_cast<int>(kMaxUnison));
+  unison_count_.store(clamped, std::memory_order_relaxed);
+}
+
+void Synth::setUnisonDetuneCents(double cents) noexcept {
+  unison_detune_cents_.store(std::clamp(cents, 0.0, 100.0), std::memory_order_relaxed);
 }
 
 Synth::VoiceSlot& Synth::allocateVoice() noexcept {

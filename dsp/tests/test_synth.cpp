@@ -318,3 +318,15 @@ TEST_CASE("Synth steals oldest voice once all 24 voices are active") {
   synth.noteOn(80, 100);
   CHECK(synth.activeVoiceCount() == 24);
 }
+
+TEST_CASE("Synth accepts unison count and detune setters") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setUnisonCount(5);
+  synth.setUnisonDetuneCents(15.0);
+  synth.setUnisonCount(0);   // 1 にクランプ
+  synth.setUnisonCount(100); // kMaxUnison にクランプ
+  synth.setUnisonDetuneCents(-50.0);  // 0 にクランプ
+  synth.setUnisonDetuneCents(1000.0); // 100 にクランプ
+  CHECK(synth.activeVoiceCount() == 0);
+}

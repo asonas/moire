@@ -15,6 +15,7 @@ namespace moire {
 class Synth {
  public:
   static constexpr std::size_t kNumVoices = 24;
+  static constexpr std::size_t kMaxUnison = 7;
 
   Synth();
   Synth(const Synth&) = delete;
@@ -32,6 +33,10 @@ class Synth {
   void setDecay(double seconds) noexcept;
   void setSustain(double level) noexcept;
   void setRelease(double seconds) noexcept;
+
+  // Unison (main thread)。count は [1, kMaxUnison] にクランプ。cents は [0, 100] にクランプ。
+  void setUnisonCount(int count) noexcept;
+  void setUnisonDetuneCents(double cents) noexcept;
 
   void noteOn(int midi, int velocity) noexcept;
   void noteOff(int midi) noexcept;
@@ -69,6 +74,8 @@ class Synth {
   std::array<VoiceSlot, kNumVoices> voices_;
   std::uint64_t tick_counter_ = 0;
   [[maybe_unused]] std::uint32_t next_cluster_id_ = 1;
+  std::atomic<int> unison_count_{1};
+  std::atomic<double> unison_detune_cents_{0.0};
 };
 
 }  // namespace moire
