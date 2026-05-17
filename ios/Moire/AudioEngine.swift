@@ -74,11 +74,6 @@ final class AudioEngine {
         applyHeldNotesToKernel()
     }
 
-    // Task 5 で ContentView 書き換えとともに削除する一時メソッド。
-    func setFrequency(_ hz: Double) {
-        kernel.setFrequency(hz)
-    }
-
     private func applyHeldNotesToKernel() {
         if let note = held.current {
             kernel.setFrequency(MIDINote.frequency(forNoteNumber: note))
