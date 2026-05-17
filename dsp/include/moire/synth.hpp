@@ -48,6 +48,8 @@ class Synth {
     std::atomic<bool> active{false};
     int midi_note = -1;        // main thread only。Release 中も保持。
     std::uint64_t start_tick = 0;
+    std::uint32_t cluster_id = 0;  // 0 = no cluster (default / legacy mono path)
+    float cluster_gain = 1.0f;     // 1/sqrt(N) を precompute。M5d 前は常に 1.0。
   };
 
   VoiceSlot& allocateVoice() noexcept;
@@ -57,6 +59,7 @@ class Synth {
   double sample_rate_ = 48000.0;
   std::array<VoiceSlot, kNumVoices> voices_;
   std::uint64_t tick_counter_ = 0;
+  [[maybe_unused]] std::uint32_t next_cluster_id_ = 1;
 };
 
 }  // namespace moire
