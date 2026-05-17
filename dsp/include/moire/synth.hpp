@@ -6,13 +6,12 @@
 #include <cstdint>
 #include <span>
 
+#include "moire/envelope.hpp"
 #include "moire/wavetable_store.hpp"
 #include "moire/wavetable_voice.hpp"
 
 namespace moire {
 
-// 8 voice polyphonic synth。main thread から noteOn/noteOff/allNotesOff、
-// RT thread から renderFrames を呼ぶ。voice の active 状態は atomic で公開する。
 class Synth {
  public:
   static constexpr std::size_t kNumVoices = 8;
@@ -28,6 +27,12 @@ class Synth {
   void setFramePosition(double position) noexcept;
   std::size_t numFrames() const noexcept;
 
+  // ADSR (main thread)。値は全 voice の envelope に同じ値を伝搬する。
+  void setAttack(double seconds) noexcept;
+  void setDecay(double seconds) noexcept;
+  void setSustain(double level) noexcept;
+  void setRelease(double seconds) noexcept;
+
   void noteOn(int midi, int velocity) noexcept;
   void noteOff(int midi) noexcept;
   void allNotesOff() noexcept;
@@ -39,8 +44,9 @@ class Synth {
  private:
   struct VoiceSlot {
     WavetableVoice voice;
+    Envelope envelope;
     std::atomic<bool> active{false};
-    int midi_note = -1;
+    int midi_note = -1;        // main thread only。Release 中も保持。
     std::uint64_t start_tick = 0;
   };
 
