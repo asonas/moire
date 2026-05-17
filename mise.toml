@@ -3,6 +3,7 @@ cmake = "3.30"
 ninja = "1.12"
 python = "3.12"
 xcodegen = "2.42"
+xcbeautify = "2.16"
 
 # clang-format は Homebrew (`brew install clang-format`) の系を使う想定。
 # mise で LLVM 全体を引くと重く、Xcode 同梱の clang とも食い合うため避ける。
@@ -25,6 +26,7 @@ ninja --version | xargs echo "ninja:"
 python --version
 xcodebuild -version | head -1
 swift --version | head -1
+xcbeautify --version | xargs echo "xcbeautify:"
 echo "ok"
 """
 
@@ -63,12 +65,18 @@ run = "xcodegen generate --spec ios/project.yml --project ios"
 [tasks.ios-build]
 description = "Build the Moire iOS app for the iPad Air 11-inch (M4) simulator"
 depends = ["ios-gen"]
-run = "xcodebuild -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M4)' -quiet build"
+run = """
+set -o pipefail
+xcodebuild -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M4)' build | xcbeautify --quiet --disable-colored-output
+"""
 
 [tasks.ios-test]
 description = "Run iOS unit tests on the iPad Air 11-inch (M4) simulator"
 depends = ["ios-gen"]
-run = "xcodebuild test -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M4)' -quiet"
+run = """
+set -o pipefail
+xcodebuild test -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M4)' | xcbeautify --quiet --disable-colored-output
+"""
 
 [tasks.ios-run]
 description = "Boot iPad simulator (or reuse a booted one), install Moire, and launch it."
