@@ -2,6 +2,19 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## Hardening (Pre-M3)
+
+- 2026-05-17 merged from `feature/hardening-pre-m3`
+- 計画: [docs/superpowers/plans/2026-05-17-moire-hardening-pre-m3.md](docs/superpowers/plans/2026-05-17-moire-hardening-pre-m3.md)
+
+変更点:
+
+- `moire::WavetableOscillator::phase_increment_` を `std::atomic<double>` に置き換え、`setFrequency` (store) / `processSample` (load) を `std::memory_order_relaxed` で対称運用。`std::atomic<double>::is_always_lock_free` を `static_assert`、並行スモークテストを追加
+- `mise run ios-run` を `xcrun simctl list devices booted` ベースに書き直し、Python で JSON パース、UDID 経由で boot/install/launch するように。Shutdown と Booted が同名で並存しても booted を優先選択
+- `xcbeautify 2.16` を mise にピン、`ios-build` / `ios-test` の出力を `--quiet --disable-colored-output` で pretty に。`set -o pipefail` で xcodebuild の exit code を保持
+- `xcode-build-server 1.3` を brew で導入、`mise run ios-bsp-config` で `buildServer.json` を生成 + `argv` を相対化する後処理を組み込み。SourceKit-LSP が Xcode の build settings を参照可能に
+- `.clangd` に iOS Bridging ファイル用の best-effort セクションを追加
+
 ## M2: C++ DSPコアを iOS から呼ぶ (Obj-C++ ブリッジ)
 
 - 2026-05-17 merged from `feature/m2-cpp-bridge`
