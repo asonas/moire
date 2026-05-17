@@ -95,39 +95,53 @@ WavData read_wav_pcm16(std::string_view path) {
   std::ifstream f(std::string(path), std::ios::binary);
   if (!f) return out;
 
-  std::array<std::uint8_t, 44> header{};
-  f.read(reinterpret_cast<char*>(header.data()), header.size());
+  std::array<std::uint8_t, 12> riff{};
+  f.read(reinterpret_cast<char*>(riff.data()), riff.size());
   if (!f) return out;
+  if (std::memcmp(riff.data() + 0, "RIFF", 4) != 0) return out;
+  if (std::memcmp(riff.data() + 8, "WAVE", 4) != 0) return out;
 
-  if (std::memcmp(header.data() + 0, "RIFF", 4) != 0) return out;
-  if (std::memcmp(header.data() + 8, "WAVE", 4) != 0) return out;
-  if (std::memcmp(header.data() + 12, "fmt ", 4) != 0) return out;
+  bool fmt_seen = false;
+  std::uint16_t bits = 0;
+  std::uint16_t fmt_code = 0;
+  while (f) {
+    std::array<std::uint8_t, 8> hdr{};
+    f.read(reinterpret_cast<char*>(hdr.data()), hdr.size());
+    if (!f) return out;
+    const std::uint32_t size = read_le_u32(hdr.data() + 4);
 
-  const std::uint16_t fmt_code = read_le_u16(header.data() + 20);
-  if (fmt_code != 1) return out;  // PCM only
+    if (std::memcmp(hdr.data(), "fmt ", 4) == 0) {
+      std::vector<std::uint8_t> body(size);
+      f.read(reinterpret_cast<char*>(body.data()), size);
+      if (!f || size < 16) return out;
+      fmt_code = read_le_u16(body.data() + 0);
+      out.channels = read_le_u16(body.data() + 2);
+      out.sample_rate = read_le_u32(body.data() + 4);
+      bits = read_le_u16(body.data() + 14);
+      fmt_seen = true;
+      if (size % 2 == 1) f.ignore(1);  // pad byte
+      continue;
+    }
 
-  out.channels = read_le_u16(header.data() + 22);
-  out.sample_rate = read_le_u32(header.data() + 24);
-  const std::uint16_t bits = read_le_u16(header.data() + 34);
-  if (bits != 16) return out;
+    if (std::memcmp(hdr.data(), "data", 4) == 0) {
+      if (!fmt_seen) return out;
+      if (fmt_code != 1) return out;
+      if (bits != 16) return out;
+      const std::size_t n = size / sizeof(std::int16_t);
+      out.samples.resize(n);
+      for (std::size_t i = 0; i < n; ++i) {
+        std::array<std::uint8_t, 2> b{};
+        f.read(reinterpret_cast<char*>(b.data()), 2);
+        auto raw = static_cast<std::int16_t>(read_le_u16(b.data()));
+        out.samples[i] = static_cast<float>(raw) / 32768.0f;
+      }
+      return out;
+    }
 
-  // TODO(M4): The current implementation assumes the `data` chunk starts at
-  // byte 36, directly after the canonical 16-byte `fmt ` chunk. Real-world
-  // wavetable WAVs (Serum, Vital, Bitwig) often interleave `clm `, `LIST`,
-  // or `JUNK` chunks between `fmt ` and `data`. When we add wavetable file
-  // loading in M4, switch to a chunk-aware scanner that reads the `fmt `
-  // chunk size from offset 16 and then linearly searches for `data`.
-  if (std::memcmp(header.data() + 36, "data", 4) != 0) return out;
-  const std::uint32_t data_bytes = read_le_u32(header.data() + 40);
-
-  const std::size_t n = data_bytes / sizeof(std::int16_t);
-  out.samples.resize(n);
-  for (std::size_t i = 0; i < n; ++i) {
-    std::array<std::uint8_t, 2> b{};
-    f.read(reinterpret_cast<char*>(b.data()), 2);
-    auto raw = static_cast<std::int16_t>(read_le_u16(b.data()));
-    out.samples[i] = static_cast<float>(raw) / 32768.0f;
+    f.ignore(size);
+    if (size % 2 == 1) f.ignore(1);  // pad byte
   }
+  out.samples.clear();
   return out;
 }
 
