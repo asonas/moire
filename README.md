@@ -64,5 +64,5 @@ SourceKit-LSP に Xcode のビルド設定を渡したい場合は、`mise run i
 - [x] M3: CoreMIDI 入力 (モノフォニック + 最後のノート優先) (`docs/superpowers/plans/2026-05-17-moire-m3-coremidi-input.md`)
 - [x] M4: Wavetable `.wav` 読み込み (Serum/Vital 互換、Frame Position スライダー) (`docs/superpowers/plans/2026-05-17-moire-m4-wavetable-loading.md`)
 - [x] M5a: アンチエイリアシング (バンドリミット mipmap + tri-linear) + loadWavetable RT-race 修正 (`docs/superpowers/plans/2026-05-17-moire-m5a-antialiasing.md`)
-- [ ] M5b: ポリフォニー (voice manager)
+- [x] M5b: ポリフォニー (8 voice voice manager、oldest-first voice stealing) (`docs/superpowers/plans/2026-05-17-moire-m5b-polyphony.md`)
 - [ ] M5c: ユニゾン + ADSR

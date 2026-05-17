@@ -2,6 +2,22 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M5b: ポリフォニー (8 voice voice manager)
+
+- 2026-05-17 merged from `feature/m5b-polyphony`
+- 計画: [docs/superpowers/plans/2026-05-17-moire-m5b-polyphony.md](docs/superpowers/plans/2026-05-17-moire-m5b-polyphony.md)
+
+変更点:
+
+- `moire::WavetableOscillator` から `WavetableStore` (snapshot ペア + atomic active_index) と `WavetableVoice` (phase / frequency / frame_position) を抽出。`WavetableOscillator` は両者を内蔵する薄いラッパーとして API 互換のまま残す
+- 新規 `moire::Synth` クラスを追加。8 voice を保持し、`noteOn` / `noteOff` / `allNotesOff` で MIDI を受け取る。アイドル voice 優先、満杯時は最古 `start_tick` を盗む。同一 note の再トリガは既存 voice を再利用 (click 回避)
+- `WavetableStore` は 1 つの Synth に対し共有され、wavetable 切替時の mipmap 再構築は voice 数によらず 1 回で済む
+- M5c で ADSR を入れるまでは voice on/off は瞬時 (note-off 時の click は既知)
+- iOS 側 `MoireDSPKernel` を `moire::Synth` ベースに切り替え。`setFrequency` / `resetPhase` を廃止し `noteOn:velocity:` / `noteOff:` / `allNotesOff` を追加。`AudioEngine` の `HeldNotes` 経路を廃止しキーボード/MIDI 入力をそのまま kernel に流す
+- AudioEngine の出力 gain を 0.5 (-6dB) → 0.25 (-12dB) に変更し、最大 8 voice 想定の headroom を確保
+- 既存 `HeldNotes` 構造体 (MIDINote.swift 内に同居) と HeldNotes 関連 XCTest 5 件を削除 (last-note priority 仕様終了)
+- DSP 40 テスト + iOS 14 テストすべて PASS、`-Werror` clean
+
 ## M5a: アンチエイリアシング (バンドリミット mipmap) + loadWavetable RT-race 修正
 
 - 2026-05-17 merged from `feature/m5a-antialiasing`
