@@ -2,6 +2,20 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M2: C++ DSPコアを iOS から呼ぶ (Obj-C++ ブリッジ)
+
+- 2026-05-17 merged from `feature/m2-cpp-bridge`
+- 計画: [docs/superpowers/plans/2026-05-17-moire-m2-cpp-bridge.md](docs/superpowers/plans/2026-05-17-moire-m2-cpp-bridge.md)
+
+変更点:
+
+- `ios/project.yml` で `../dsp/src` と `../dsp/include` を `Moire` ターゲットに取り込み、Xcode が直接 C++20 でコンパイル
+- `MoireDSPKernel` (Obj-C++) が `std::unique_ptr<moire::WavetableOscillator>` を保持し、Swift bridging header 経由で Swift から利用可能に
+- `renderFrames:into:` 1 呼び出しで 1 ブロック分のサンプルを生成 (サンプルごとの Obj-C dispatch を回避)
+- `AudioEngine` を Swift `SineGenerator` から C++ `MoireDSPKernel` に切り替え
+- `SineGenerator.swift` / `SineGeneratorTests.swift` を削除、`MoireDSPKernelTests.swift` で同等の振る舞いを XCTest
+- iPad Air 11-inch (M4) シミュレータで 440Hz サイン波の発音を実地確認済み
+
 ## M1: iOSアプリ骨格 (AVAudioEngineでサイン波)
 
 - 2026-05-16 merged from `feature/m1-ios-app-skeleton`

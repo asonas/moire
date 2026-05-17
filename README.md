@@ -43,7 +43,7 @@ Simulator ウィンドウで Play ボタンをタップすると、Mac のスピ
 
 - [x] M0: 純粋C++ DSPコア + CLI (`docs/superpowers/plans/2026-05-16-moire-m0-dsp-core.md`)
 - [x] M1: iOSアプリ骨格 (AVAudioEngineでサイン波) (`docs/superpowers/plans/2026-05-16-moire-m1-ios-app-skeleton.md`)
-- [ ] M2: C++コアを iOS から呼ぶ (AUAudioUnit ブリッジ)
+- [x] M2: C++コアを iOS から呼ぶ (Obj-C++ ブリッジ) (`docs/superpowers/plans/2026-05-17-moire-m2-cpp-bridge.md`)
 - [ ] M3: CoreMIDI 入力
 - [ ] M4: ウェーブテーブル `.wav` 読み込み
 - [ ] M5: アンチエイリアシング + ポリ + ユニゾン
