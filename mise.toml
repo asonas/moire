@@ -84,7 +84,11 @@ xcodebuild test -project ios/Moire.xcodeproj -scheme Moire -destination 'platfor
 [tasks.ios-bsp-config]
 description = "Generate buildServer.json so SourceKit-LSP can read Xcode build settings (requires `brew install xcode-build-server`)"
 depends = ["ios-gen"]
-run = "xcode-build-server config -project ios/Moire.xcodeproj -scheme Moire"
+run = """
+set -e
+xcode-build-server config -project ios/Moire.xcodeproj -scheme Moire
+sed -i '' -E 's|"/opt/homebrew/bin/xcode-build-server"|"xcode-build-server"|g; s|"/usr/local/bin/xcode-build-server"|"xcode-build-server"|g' buildServer.json
+"""
 
 [tasks.ios-run]
 description = "Boot iPad simulator (or reuse a booted one), install Moire, and launch it."
