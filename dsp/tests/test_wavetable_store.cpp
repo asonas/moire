@@ -21,10 +21,14 @@ TEST_CASE("WavetableStore: loadWavetable publishes the new snapshot") {
   CHECK(store.snapshot(i).frames.size() == 1);
 }
 
-TEST_CASE("WavetableStore: invalid load empties snapshot") {
+TEST_CASE("WavetableStore: invalid load clears any previously loaded snapshot") {
   moire::WavetableStore store;
-  std::vector<float> tiny(10, 0.0f);
-  store.loadWavetable(tiny, 1);  // データが足りない
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+  REQUIRE(store.numFrames() == 1);
+
+  std::vector<float> tiny(10, 0.0f);  // データが足りない
+  store.loadWavetable(tiny, 1);
   CHECK(store.numFrames() == 0);
 }
 

@@ -27,7 +27,8 @@ public:
   WavetableStore(WavetableStore&&) = delete;
   WavetableStore& operator=(WavetableStore&&) = delete;
 
-  // main thread のみ。num_frames が無効なら active snapshot を空にする。
+  // Main thread only. 同時に複数スレッドから呼ばないこと (single writer 前提)。
+  // 失敗時 (num_frames 範囲外 / data 長不足) は active snapshot を空にする。
   void loadWavetable(std::span<const float> data, std::size_t num_frames) noexcept;
 
   // RT thread から呼ぶ。最新公開済みスナップショットへの参照を返す。
