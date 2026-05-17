@@ -26,6 +26,9 @@ targets:
       - path: ../dsp/include
         type: folder
         buildPhase: none
+      - path: ../wavetables
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.asonas.moire

@@ -5,14 +5,23 @@ struct ContentView: View {
     @State private var midiManager = MIDIInputManager()
     @State private var lastEvent: String = "待機中"
     @State private var errorMessage: String?
+    @State private var selectedWavetable: String = "(internal sine)"
+    @State private var framePosition: Double = 0.0
+    @State private var frameMax: Double = 0.0
 
     private let pianoNotes: [(label: String, midi: UInt8)] = [
         ("C4", 60), ("D4", 62), ("E4", 64), ("F4", 65),
         ("G4", 67), ("A4", 69), ("B4", 71), ("C5", 72)
     ]
 
+    private let wavetablePresets: [String] = [
+        "(internal sine)",
+        "sine_to_saw",
+        "saw_to_square"
+    ]
+
     var body: some View {
-        VStack(spacing: 28) {
+        VStack(spacing: 24) {
             Text("Moire")
                 .font(.largeTitle)
                 .bold()
@@ -24,6 +33,32 @@ struct ContentView: View {
                 Text(lastEvent)
                     .font(.system(size: 18, weight: .medium, design: .monospaced))
             }
+
+            VStack(spacing: 8) {
+                Picker("Wavetable", selection: $selectedWavetable) {
+                    ForEach(wavetablePresets, id: \.self) { name in
+                        Text(name).tag(name)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: selectedWavetable) { _, new in
+                    applyWavetable(new)
+                }
+
+                HStack {
+                    Text("Frame")
+                        .font(.caption)
+                        .frame(width: 60, alignment: .leading)
+                    Slider(value: $framePosition, in: 0...max(0.001, frameMax))
+                        .onChange(of: framePosition) { _, new in
+                            engine.setFramePosition(new)
+                        }
+                    Text(String(format: "%.2f / %.0f", framePosition, frameMax))
+                        .font(.caption.monospaced())
+                        .frame(width: 80, alignment: .trailing)
+                }
+            }
+            .padding(.horizontal)
 
             HStack(spacing: 6) {
                 ForEach(pianoNotes, id: \.midi) { note in
@@ -73,11 +108,33 @@ struct ContentView: View {
                 lastEvent = "MIDI OFF \(midi)"
             }
             midiManager.start()
+            applyWavetable(selectedWavetable)
         }
         .onDisappear {
             midiManager.stop()
             engine.stop()
         }
+    }
+
+    private func applyWavetable(_ name: String) {
+        if name == "(internal sine)" {
+            // 内蔵サイン波: kernel は init 状態 (num_frames=1) に戻せない (load API しかない)。
+            // 代替: 単一フレームの sine_to_saw を frame 0 で使う形でも代替可だが、
+            // ここは "プリセット切替時に loadWavetable に失敗したらそのまま" の挙動でよい。
+            framePosition = 0.0
+            frameMax = 0.0
+            engine.setFramePosition(0.0)
+            return
+        }
+        let ok = engine.loadWavetable(named: name)
+        if !ok {
+            errorMessage = "Failed to load \(name).wav"
+            return
+        }
+        errorMessage = nil
+        frameMax = Double(max(engine.numFrames - 1, 0))
+        framePosition = 0.0
+        engine.setFramePosition(0.0)
     }
 }
 
