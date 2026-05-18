@@ -115,4 +115,9 @@
 - (void)setFilterEnvRelease:(double)seconds { _synth->setFilterEnvRelease(seconds); }
 - (void)setFilterEnvDepth:(double)depth { _synth->setFilterEnvDepth(depth); }
 
+- (void)setLfoRate:(double)hz { _synth->setLfoRate(hz); }
+- (void)setLfoWaveform:(int)waveform { _synth->setLfoWaveform(waveform); }
+- (void)setLfoDepth:(double)depth { _synth->setLfoDepth(depth); }
+- (void)setLfoDestination:(int)dest { _synth->setLfoDestination(dest); }
+
 @end

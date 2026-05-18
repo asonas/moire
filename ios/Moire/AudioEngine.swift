@@ -28,6 +28,10 @@ final class AudioEngine {
         self.kernel.setFilterEnvSustain(0.7)
         self.kernel.setFilterEnvRelease(0.2)
         self.kernel.setFilterEnvDepth(0.0)
+        self.kernel.setLfoRate(1.0)
+        self.kernel.setLfoWaveform(0)  // Sine
+        self.kernel.setLfoDepth(0.0)
+        self.kernel.setLfoDestination(0)  // None
     }
 
     func start() throws {
@@ -158,6 +162,18 @@ final class AudioEngine {
 
     /// Filter Envelope Depth [-1.0, 1.0]。
     func setFilterEnvDepth(_ depth: Double) { kernel.setFilterEnvDepth(depth) }
+
+    /// LFO レート Hz [0.01, 30.0]。
+    func setLfoRate(_ hz: Double) { kernel.setLfoRate(hz) }
+
+    /// LFO 波形 (0=Sine, 1=Tri, 2=Sqr, 3=Saw)。
+    func setLfoWaveform(_ wf: Int) { kernel.setLfoWaveform(Int32(wf)) }
+
+    /// LFO Depth [0.0, 1.0]。
+    func setLfoDepth(_ depth: Double) { kernel.setLfoDepth(depth) }
+
+    /// LFO Destination (0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=Frame)。
+    func setLfoDestination(_ dest: Int) { kernel.setLfoDestination(Int32(dest)) }
 
     var numFrames: Int { Int(kernel.numFrames) }
 }

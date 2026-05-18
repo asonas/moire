@@ -58,6 +58,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setFilterEnvRelease:(double)seconds NS_SWIFT_NAME(setFilterEnvRelease(_:));
 - (void)setFilterEnvDepth:(double)depth NS_SWIFT_NAME(setFilterEnvDepth(_:));
 
+// LFO (main thread)。
+- (void)setLfoRate:(double)hz NS_SWIFT_NAME(setLfoRate(_:));
+- (void)setLfoWaveform:(int)waveform NS_SWIFT_NAME(setLfoWaveform(_:));
+- (void)setLfoDepth:(double)depth NS_SWIFT_NAME(setLfoDepth(_:));
+- (void)setLfoDestination:(int)dest NS_SWIFT_NAME(setLfoDestination(_:));
+
 @end
 
 NS_ASSUME_NONNULL_END
