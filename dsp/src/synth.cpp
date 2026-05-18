@@ -25,6 +25,7 @@ Synth::Synth() {
   lfo_.setSampleRate(sample_rate_);
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
+    slot.voice2.setSampleRate(sample_rate_);
     slot.envelope.setSampleRate(sample_rate_);
     slot.filter_env.setSampleRate(sample_rate_);
     slot.filter.setSampleRate(sample_rate_);
@@ -36,6 +37,7 @@ void Synth::setSampleRate(double sr) noexcept {
   lfo_.setSampleRate(sample_rate_);
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
+    slot.voice2.setSampleRate(sample_rate_);
     slot.envelope.setSampleRate(sample_rate_);
     slot.filter_env.setSampleRate(sample_rate_);
     slot.filter.setSampleRate(sample_rate_);
@@ -46,6 +48,7 @@ void Synth::loadWavetable(std::span<const float> data, std::size_t num_frames) n
   store_.loadWavetable(data, num_frames);
   for (auto& slot : voices_) {
     slot.voice.setFramePosition(0.0);
+    slot.voice2.setFramePosition(0.0);
   }
 }
 
@@ -226,7 +229,9 @@ void Synth::noteOn(int midi, int velocity) noexcept {
     slot.cluster_gain = cluster_gain;
     slot.pan_position = static_cast<float>(pan_offset);
     compute_pan_gains(slot.pan_position, slot.pan_l, slot.pan_r);
+    slot.base_freq_hz = hz;
     slot.voice.setFrequency(hz);
+    slot.voice2.setFrequency(hz);
     slot.envelope.noteOn();
     slot.filter_env.noteOn();
     slot.active.store(true, std::memory_order_release);

@@ -83,7 +83,8 @@ class Synth {
 
  private:
   struct VoiceSlot {
-    WavetableVoice voice;
+    WavetableVoice voice;   // Osc 1
+    WavetableVoice voice2;  // Osc 2
     Envelope envelope;
     Envelope filter_env;
     Filter filter;
@@ -95,6 +96,7 @@ class Synth {
     float pan_position = 0.0f;
     float pan_l = 0.7071068f;
     float pan_r = 0.7071068f;
+    double base_freq_hz = 0.0;
   };
 
   VoiceSlot& allocateVoice() noexcept;
