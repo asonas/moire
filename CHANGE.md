@@ -2,6 +2,27 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M5g: LFO (1 本、Sine / Triangle / Square / Saw、Pitch / Cutoff / Volume / FramePosition モジュレーション)
+
+- 2026-05-18 merged from `feature/m5g-lfo`
+- 計画: [docs/superpowers/plans/2026-05-18-moire-m5g-lfo.md](docs/superpowers/plans/2026-05-18-moire-m5g-lfo.md)
+
+変更点:
+
+- 新規 `moire::LFO` クラス (位相 0..1 で持つ free-running 発振器)。波形は Sine / Triangle / Square / Saw の 4 種、レートは 0.01〜30 Hz、グローバル位相 (voice 間で共有)
+- `WavetableVoice::processSample` に `(store, pitch_factor, frame_position_offset)` overload を追加。phase_increment への倍率と frame_position への加算オフセットを per-sample で受け取れる。既存の単一引数版は新 overload に委譲
+- `Synth` に LFO 1 本と `lfo_depth_` / `lfo_destination_` (enum: None / Pitch / Cutoff / Volume / FramePosition) atomic を追加。`setLfoRate` / `setLfoWaveform` / `setLfoDepth` / `setLfoDestination` setter を公開
+- `renderFrames` で毎サンプル `lfo.tick()` を呼び、destination に応じて変調を適用:
+  - **Pitch**: pitch_factor = 2^(lfo_mod * 1.0)、±12 semitone のビブラート
+  - **Cutoff**: filter env のオクターブ寄与に加算 (両方とも ±4 octave スケール)
+  - **Volume**: vol_factor = 1.0 + lfo_mod * 0.5、0.5〜1.5 倍のトレモロ
+  - **FramePosition**: frame_position に lfo_mod * num_frames を加算、wavetable scanning
+  - **None**: 全係数が neutral、M5f と完全同一の挙動
+- iOS: `MoireDSPKernel` / AudioEngine に対応 setter、ContentView に LFO GroupBox (Waveform / Destination Picker (Segmented)、Rate / Depth スライダー) を追加。LazyVGrid 2 列構成に 5 番目の GroupBox として配置
+- DSP テスト 75 → 84 件 (+9: LFO defaults / clamp / 4 波形 / reset / processSample overload 整合 / pitch_factor=2 / LFO volume modulation)
+- iOS ビルド成功、warning なし
+- 既知の制限: 3 行目右側のセルが空白になる (5 個の GroupBox を 2 列に配置するため)
+
 ## M5f: Filter envelope (±4 octave cutoff モジュレーション + 2 列 UI レイアウト)
 
 - 2026-05-18 merged from `feature/m5f-filter-envelope`

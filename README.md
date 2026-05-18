@@ -69,3 +69,4 @@ SourceKit-LSP に Xcode のビルド設定を渡したい場合は、`mise run i
 - [x] M5d: ユニゾン (per-note voice cluster + detune、24 voice、tanh ソフトクリッパー) (`docs/superpowers/plans/2026-05-18-moire-m5d-unison.md`)
 - [x] M5e: per-voice Filter (TPT SVF、LPF / HPF / BPF) (`docs/superpowers/plans/2026-05-18-moire-m5e-filter.md`)
 - [x] M5f: Filter envelope (±4 octave cutoff モジュレーション + 2 列 UI レイアウト) (`docs/superpowers/plans/2026-05-18-moire-m5f-filter-envelope.md`)
+- [x] M5g: LFO (1 本、Sine / Triangle / Square / Saw、Pitch / Cutoff / Volume / FramePosition モジュレーション) (`docs/superpowers/plans/2026-05-18-moire-m5g-lfo.md`)
