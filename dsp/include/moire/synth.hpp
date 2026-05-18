@@ -77,6 +77,7 @@ class Synth {
   std::size_t activeVoiceCount() const noexcept;
 
   void renderFrames(std::uint32_t frameCount, float* out) noexcept;
+  void renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept;
 
  private:
   struct VoiceSlot {
@@ -89,6 +90,9 @@ class Synth {
     std::uint64_t start_tick = 0;
     std::uint32_t cluster_id = 0;  // 0 = no cluster (default / legacy mono path)
     float cluster_gain = 1.0f;     // 1/sqrt(N) を precompute。M5d 前は常に 1.0。
+    float pan_position = 0.0f;
+    float pan_l = 0.7071068f;
+    float pan_r = 0.7071068f;
   };
 
   VoiceSlot& allocateVoice() noexcept;

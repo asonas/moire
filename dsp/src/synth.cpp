@@ -294,4 +294,9 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
   }
 }
 
+void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept {
+  renderFrames(frameCount, outL);
+  for (std::uint32_t i = 0; i < frameCount; ++i) outR[i] = outL[i];
+}
+
 }  // namespace moire
