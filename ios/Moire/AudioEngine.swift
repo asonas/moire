@@ -23,6 +23,11 @@ final class AudioEngine {
         self.kernel.setFilterCutoff(20000.0)
         self.kernel.setFilterResonance(0.707)
         self.kernel.setFilterType(0)  // LPF
+        self.kernel.setFilterEnvAttack(0.005)
+        self.kernel.setFilterEnvDecay(0.1)
+        self.kernel.setFilterEnvSustain(0.7)
+        self.kernel.setFilterEnvRelease(0.2)
+        self.kernel.setFilterEnvDepth(0.0)
     }
 
     func start() throws {
@@ -138,6 +143,21 @@ final class AudioEngine {
     func setFilterType(_ type: Int) {
         kernel.setFilterType(Int32(type))
     }
+
+    /// Filter Envelope Attack 時間 (秒)。
+    func setFilterEnvAttack(_ seconds: Double) { kernel.setFilterEnvAttack(seconds) }
+
+    /// Filter Envelope Decay 時間 (秒)。
+    func setFilterEnvDecay(_ seconds: Double) { kernel.setFilterEnvDecay(seconds) }
+
+    /// Filter Envelope Sustain レベル [0.0, 1.0]。
+    func setFilterEnvSustain(_ level: Double) { kernel.setFilterEnvSustain(level) }
+
+    /// Filter Envelope Release 時間 (秒)。
+    func setFilterEnvRelease(_ seconds: Double) { kernel.setFilterEnvRelease(seconds) }
+
+    /// Filter Envelope Depth [-1.0, 1.0]。
+    func setFilterEnvDepth(_ depth: Double) { kernel.setFilterEnvDepth(depth) }
 
     var numFrames: Int { Int(kernel.numFrames) }
 }

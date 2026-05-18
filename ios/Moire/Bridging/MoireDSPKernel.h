@@ -51,6 +51,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setFilterResonance:(double)q NS_SWIFT_NAME(setFilterResonance(_:));
 - (void)setFilterType:(int)type NS_SWIFT_NAME(setFilterType(_:));
 
+// Filter envelope (main thread)。
+- (void)setFilterEnvAttack:(double)seconds NS_SWIFT_NAME(setFilterEnvAttack(_:));
+- (void)setFilterEnvDecay:(double)seconds NS_SWIFT_NAME(setFilterEnvDecay(_:));
+- (void)setFilterEnvSustain:(double)level NS_SWIFT_NAME(setFilterEnvSustain(_:));
+- (void)setFilterEnvRelease:(double)seconds NS_SWIFT_NAME(setFilterEnvRelease(_:));
+- (void)setFilterEnvDepth:(double)depth NS_SWIFT_NAME(setFilterEnvDepth(_:));
+
 @end
 
 NS_ASSUME_NONNULL_END

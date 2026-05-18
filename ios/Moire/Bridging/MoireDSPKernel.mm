@@ -109,4 +109,10 @@
 - (void)setFilterResonance:(double)q { _synth->setFilterResonance(q); }
 - (void)setFilterType:(int)type { _synth->setFilterType(type); }
 
+- (void)setFilterEnvAttack:(double)seconds { _synth->setFilterEnvAttack(seconds); }
+- (void)setFilterEnvDecay:(double)seconds { _synth->setFilterEnvDecay(seconds); }
+- (void)setFilterEnvSustain:(double)level { _synth->setFilterEnvSustain(level); }
+- (void)setFilterEnvRelease:(double)seconds { _synth->setFilterEnvRelease(seconds); }
+- (void)setFilterEnvDepth:(double)depth { _synth->setFilterEnvDepth(depth); }
+
 @end
