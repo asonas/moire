@@ -17,6 +17,11 @@ struct ContentView: View {
     @State private var filterCutoff: Double = 20000.0
     @State private var filterResonance: Double = 0.707
     @State private var filterType: Int = 0
+    @State private var filterEnvAttack: Double = 0.005
+    @State private var filterEnvDecay: Double = 0.1
+    @State private var filterEnvSustain: Double = 0.7
+    @State private var filterEnvRelease: Double = 0.2
+    @State private var filterEnvDepth: Double = 0.0
 
     private let pianoNotes: [(label: String, midi: UInt8)] = [
         ("C4", 60), ("D4", 62), ("E4", 64), ("F4", 65),
@@ -30,7 +35,8 @@ struct ContentView: View {
     ]
 
     var body: some View {
-        VStack(spacing: 24) {
+        ScrollView {
+            VStack(spacing: 24) {
             Text("Moire")
                 .font(.largeTitle)
                 .bold()
@@ -69,109 +75,117 @@ struct ContentView: View {
             }
             .padding(.horizontal)
 
-            GroupBox(label: Text("ADSR")) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("A").font(.caption.monospaced()).frame(width: 16)
-                        Slider(value: $attack, in: 0.001...2.0)
-                        Text(String(format: "%.3fs", attack))
-                            .font(.caption.monospaced())
-                            .frame(width: 70, alignment: .trailing)
-                    }
-                    HStack {
-                        Text("D").font(.caption.monospaced()).frame(width: 16)
-                        Slider(value: $decay, in: 0.001...2.0)
-                        Text(String(format: "%.3fs", decay))
-                            .font(.caption.monospaced())
-                            .frame(width: 70, alignment: .trailing)
-                    }
-                    HStack {
-                        Text("S").font(.caption.monospaced()).frame(width: 16)
-                        Slider(value: $sustain, in: 0.0...1.0)
-                        Text(String(format: "%.2f", sustain))
-                            .font(.caption.monospaced())
-                            .frame(width: 70, alignment: .trailing)
-                    }
-                    HStack {
-                        Text("R").font(.caption.monospaced()).frame(width: 16)
-                        Slider(value: $release, in: 0.001...3.0)
-                        Text(String(format: "%.3fs", release))
-                            .font(.caption.monospaced())
-                            .frame(width: 70, alignment: .trailing)
-                    }
-                }
-            }
-            .padding(.horizontal)
-            .onChange(of: attack) { _, newValue in engine.setAttack(seconds: newValue) }
-            .onChange(of: decay) { _, newValue in engine.setDecay(seconds: newValue) }
-            .onChange(of: sustain) { _, newValue in engine.setSustain(level: newValue) }
-            .onChange(of: release) { _, newValue in engine.setRelease(seconds: newValue) }
-
-            GroupBox(label: Text("Unison")) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Count").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                        Slider(value: Binding(
-                            get: { Double(unisonCount) },
-                            set: { unisonCount = Int($0) }
-                        ), in: 1...7, step: 1)
-                        Text("\(unisonCount)")
-                            .font(.caption.monospaced())
-                            .frame(width: 70, alignment: .trailing)
-                    }
-                    .onChange(of: unisonCount) { _, newValue in
-                        engine.setUnisonCount(newValue)
-                    }
-                    HStack {
-                        Text("Detune").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                        Slider(value: $unisonDetune, in: 0...100)
-                        Text("\(Int(unisonDetune)) ¢")
-                            .font(.caption.monospaced())
-                            .frame(width: 70, alignment: .trailing)
-                    }
-                    .onChange(of: unisonDetune) { _, newValue in
-                        engine.setUnisonDetuneCents(newValue)
+            let columns = [
+                GridItem(.flexible(), spacing: 16),
+                GridItem(.flexible(), spacing: 16),
+            ]
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                GroupBox(label: Text("ADSR")) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("A").font(.caption.monospaced()).frame(width: 16)
+                            Slider(value: $attack, in: 0.001...2.0)
+                            Text(String(format: "%.3fs", attack))
+                                .font(.caption.monospaced())
+                                .frame(width: 70, alignment: .trailing)
+                        }
+                        HStack {
+                            Text("D").font(.caption.monospaced()).frame(width: 16)
+                            Slider(value: $decay, in: 0.001...2.0)
+                            Text(String(format: "%.3fs", decay))
+                                .font(.caption.monospaced())
+                                .frame(width: 70, alignment: .trailing)
+                        }
+                        HStack {
+                            Text("S").font(.caption.monospaced()).frame(width: 16)
+                            Slider(value: $sustain, in: 0.0...1.0)
+                            Text(String(format: "%.2f", sustain))
+                                .font(.caption.monospaced())
+                                .frame(width: 70, alignment: .trailing)
+                        }
+                        HStack {
+                            Text("R").font(.caption.monospaced()).frame(width: 16)
+                            Slider(value: $release, in: 0.001...3.0)
+                            Text(String(format: "%.3fs", release))
+                                .font(.caption.monospaced())
+                                .frame(width: 70, alignment: .trailing)
+                        }
                     }
                 }
-            }
-            .padding(.horizontal)
+                .onChange(of: attack) { _, newValue in engine.setAttack(seconds: newValue) }
+                .onChange(of: decay) { _, newValue in engine.setDecay(seconds: newValue) }
+                .onChange(of: sustain) { _, newValue in engine.setSustain(level: newValue) }
+                .onChange(of: release) { _, newValue in engine.setRelease(seconds: newValue) }
 
-            GroupBox(label: Text("Filter")) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Picker("Type", selection: $filterType) {
-                        Text("LPF").tag(0)
-                        Text("HPF").tag(1)
-                        Text("BPF").tag(2)
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: filterType) { _, newValue in
-                        engine.setFilterType(newValue)
-                    }
+                GroupBox(label: Text("Filter")) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Picker("Type", selection: $filterType) {
+                            Text("LPF").tag(0)
+                            Text("HPF").tag(1)
+                            Text("BPF").tag(2)
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: filterType) { _, newValue in
+                            engine.setFilterType(newValue)
+                        }
 
-                    HStack {
-                        Text("Cutoff").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                        Slider(value: Binding(
-                            get: { cutoffHzToSlider(filterCutoff) },
-                            set: { filterCutoff = cutoffSliderToHz($0) }
-                        ), in: 0...1)
-                        Text(filterCutoff >= 1000 ? "\(Int(filterCutoff / 1000)) kHz" : "\(Int(filterCutoff)) Hz")
-                            .font(.caption.monospaced())
-                            .frame(width: 70, alignment: .trailing)
-                    }
-                    .onChange(of: filterCutoff) { _, newValue in
-                        engine.setFilterCutoff(newValue)
-                    }
+                        HStack {
+                            Text("Cutoff").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                            Slider(value: Binding(
+                                get: { cutoffHzToSlider(filterCutoff) },
+                                set: { filterCutoff = cutoffSliderToHz($0) }
+                            ), in: 0...1)
+                            Text(filterCutoff >= 1000 ? "\(Int(filterCutoff / 1000)) kHz" : "\(Int(filterCutoff)) Hz")
+                                .font(.caption.monospaced())
+                                .frame(width: 70, alignment: .trailing)
+                        }
+                        .onChange(of: filterCutoff) { _, newValue in
+                            engine.setFilterCutoff(newValue)
+                        }
 
-                    HStack {
-                        Text("Reso").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                        Slider(value: $filterResonance, in: 0.5...20)
-                        Text(String(format: "%.1f", filterResonance))
-                            .font(.caption.monospaced())
-                            .frame(width: 70, alignment: .trailing)
+                        HStack {
+                            Text("Reso").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                            Slider(value: $filterResonance, in: 0.5...20)
+                            Text(String(format: "%.1f", filterResonance))
+                                .font(.caption.monospaced())
+                                .frame(width: 70, alignment: .trailing)
+                        }
+                        .onChange(of: filterResonance) { _, newValue in
+                            engine.setFilterResonance(newValue)
+                        }
                     }
-                    .onChange(of: filterResonance) { _, newValue in
-                        engine.setFilterResonance(newValue)
+                }
+
+                GroupBox(label: Text("Unison")) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Count").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                            Slider(value: Binding(
+                                get: { Double(unisonCount) },
+                                set: { unisonCount = Int($0) }
+                            ), in: 1...7, step: 1)
+                            Text("\(unisonCount)")
+                                .font(.caption.monospaced())
+                                .frame(width: 70, alignment: .trailing)
+                        }
+                        .onChange(of: unisonCount) { _, newValue in
+                            engine.setUnisonCount(newValue)
+                        }
+                        HStack {
+                            Text("Detune").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                            Slider(value: $unisonDetune, in: 0...100)
+                            Text("\(Int(unisonDetune)) ¢")
+                                .font(.caption.monospaced())
+                                .frame(width: 70, alignment: .trailing)
+                        }
+                        .onChange(of: unisonDetune) { _, newValue in
+                            engine.setUnisonDetuneCents(newValue)
+                        }
                     }
+                }
+
+                GroupBox(label: Text("Filter Env")) {
+                    filterEnvContent
                 }
             }
             .padding(.horizontal)
@@ -229,6 +243,62 @@ struct ContentView: View {
         .onDisappear {
             midiManager.stop()
             engine.stop()
+        }
+        }
+    }
+
+    private var filterEnvContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Attack")
+                    .font(.caption.monospaced())
+                    .frame(width: 50, alignment: .leading)
+                Slider(value: $filterEnvAttack, in: 0.001...2.0)
+                Text(String(format: "%.3fs", filterEnvAttack))
+                    .font(.caption.monospaced())
+                    .frame(width: 70, alignment: .trailing)
+            }
+            .onChange(of: filterEnvAttack) { _, v in engine.setFilterEnvAttack(v) }
+            HStack {
+                Text("Decay")
+                    .font(.caption.monospaced())
+                    .frame(width: 50, alignment: .leading)
+                Slider(value: $filterEnvDecay, in: 0.001...2.0)
+                Text(String(format: "%.3fs", filterEnvDecay))
+                    .font(.caption.monospaced())
+                    .frame(width: 70, alignment: .trailing)
+            }
+            .onChange(of: filterEnvDecay) { _, v in engine.setFilterEnvDecay(v) }
+            HStack {
+                Text("Sustain")
+                    .font(.caption.monospaced())
+                    .frame(width: 50, alignment: .leading)
+                Slider(value: $filterEnvSustain, in: 0.0...1.0)
+                Text(String(format: "%.2f", filterEnvSustain))
+                    .font(.caption.monospaced())
+                    .frame(width: 70, alignment: .trailing)
+            }
+            .onChange(of: filterEnvSustain) { _, v in engine.setFilterEnvSustain(v) }
+            HStack {
+                Text("Release")
+                    .font(.caption.monospaced())
+                    .frame(width: 50, alignment: .leading)
+                Slider(value: $filterEnvRelease, in: 0.001...3.0)
+                Text(String(format: "%.3fs", filterEnvRelease))
+                    .font(.caption.monospaced())
+                    .frame(width: 70, alignment: .trailing)
+            }
+            .onChange(of: filterEnvRelease) { _, v in engine.setFilterEnvRelease(v) }
+            HStack {
+                Text("Depth")
+                    .font(.caption.monospaced())
+                    .frame(width: 50, alignment: .leading)
+                Slider(value: $filterEnvDepth, in: -1.0...1.0)
+                Text(String(format: "%+.2f", filterEnvDepth))
+                    .font(.caption.monospaced())
+                    .frame(width: 70, alignment: .trailing)
+            }
+            .onChange(of: filterEnvDepth) { _, v in engine.setFilterEnvDepth(v) }
         }
     }
 
