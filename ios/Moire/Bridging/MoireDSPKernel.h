@@ -4,9 +4,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// moire::Synth (24 voice polyphonic with unison support) を内包する Obj-C++ ブリッジ。
 /// Swift から見える API は init / noteOn / noteOff / allNotesOff / setGain /
-/// loadWavetableFromFile / setFramePosition / numFrames / renderFrames:into:。
-/// renderFrames:into: は AVAudioSourceNode のレンダリングコールバック内から
-/// 1 ブロックぶん一括で呼ばれる。
+/// loadWavetableFromFile / setFramePosition / numFrames / renderFrames:intoLeft:right:。
+/// renderFrames:intoLeft:right: は AVAudioSourceNode のステレオレンダリングコールバック内から
+/// 1 ブロックぶん一括で呼ばれる。左右チャンネルは非インターリーブ (planar) バッファで返す。
 @interface MoireDSPKernel : NSObject
 
 - (instancetype)initWithSampleRate:(double)sampleRate NS_DESIGNATED_INITIALIZER;
@@ -34,7 +34,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// 現在ロード済みのフレーム数。init 直後は 1 (内蔵サイン波)。
 @property (nonatomic, readonly) NSUInteger numFrames;
 
-- (void)renderFrames:(uint32_t)frameCount into:(float *)buffer NS_SWIFT_NAME(renderFrames(_:into:));
+- (void)renderFrames:(uint32_t)frameCount
+            intoLeft:(float *)leftBuffer
+               right:(float *)rightBuffer NS_SWIFT_NAME(renderFrames(_:intoLeft:right:));
 
 // ADSR (秒、sustain は 0..1)。値はすべての voice の envelope に伝搬する。
 - (void)setAttack:(double)seconds NS_SWIFT_NAME(setAttack(seconds:));
@@ -42,9 +44,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setSustain:(double)level NS_SWIFT_NAME(setSustain(level:));
 - (void)setRelease:(double)seconds NS_SWIFT_NAME(setRelease(seconds:));
 
-// Unison。count は [1, 7] にクランプ、cents は [0, 100] にクランプ。
+// Unison。count は [1, 7] にクランプ、cents は [0, 100] にクランプ、spread は [0.0, 1.0]。
 - (void)setUnisonCount:(int)count NS_SWIFT_NAME(setUnisonCount(_:));
 - (void)setUnisonDetuneCents:(double)cents NS_SWIFT_NAME(setUnisonDetuneCents(_:));
+- (void)setUnisonSpread:(double)spread NS_SWIFT_NAME(setUnisonSpread(_:));
 
 // Filter。cutoff Hz [20, 20000]、resonance [0.5, 20]、type は 0=LPF / 1=HPF / 2=BPF。
 - (void)setFilterCutoff:(double)hz NS_SWIFT_NAME(setFilterCutoff(_:));

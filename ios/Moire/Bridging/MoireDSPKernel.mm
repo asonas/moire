@@ -87,12 +87,15 @@
     return static_cast<NSUInteger>(_synth->numFrames());
 }
 
-- (void)renderFrames:(uint32_t)frameCount into:(float *)buffer {
-    _synth->renderFrames(frameCount, buffer);
+- (void)renderFrames:(uint32_t)frameCount
+            intoLeft:(float *)leftBuffer
+               right:(float *)rightBuffer {
+    _synth->renderFrames(frameCount, leftBuffer, rightBuffer);
     const float gain = _gain.load(std::memory_order_relaxed);
     if (gain != 1.0f) {
         for (uint32_t i = 0; i < frameCount; ++i) {
-            buffer[i] *= gain;
+            leftBuffer[i] *= gain;
+            rightBuffer[i] *= gain;
         }
     }
 }
@@ -104,6 +107,7 @@
 
 - (void)setUnisonCount:(int)count { _synth->setUnisonCount(count); }
 - (void)setUnisonDetuneCents:(double)cents { _synth->setUnisonDetuneCents(cents); }
+- (void)setUnisonSpread:(double)spread { _synth->setUnisonSpread(spread); }
 
 - (void)setFilterCutoff:(double)hz { _synth->setFilterCutoff(hz); }
 - (void)setFilterResonance:(double)q { _synth->setFilterResonance(q); }

@@ -20,6 +20,7 @@ final class AudioEngine {
         self.kernel.setRelease(seconds: 0.2)
         self.kernel.setUnisonCount(1)
         self.kernel.setUnisonDetuneCents(0.0)
+        self.kernel.setUnisonSpread(0.0)
         self.kernel.setFilterCutoff(20000.0)
         self.kernel.setFilterResonance(0.707)
         self.kernel.setFilterType(0)  // LPF
@@ -41,17 +42,21 @@ final class AudioEngine {
         try session.setCategory(.playback, mode: .default, options: [])
         try session.setActive(true)
 
-        let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
+        let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
 
         if sourceNode == nil {
             let node = AVAudioSourceNode(format: format) { [unowned self] _, _, frameCount, audioBufferList in
                 let abl = UnsafeMutableAudioBufferListPointer(audioBufferList)
-                guard let buf = abl.first, let raw = buf.mData else { return noErr }
-                let ptr = raw.assumingMemoryBound(to: Float.self)
-                self.kernel.renderFrames(frameCount, into: ptr)
-                // 8 ボイス × 単位振幅をミックスするためのヘッドルーム (1/8 = 0.125 に対し 0.25 とすることで実演奏時の音量とクリップ回避を両立)。
+                guard abl.count >= 2,
+                      let rawL = abl[0].mData,
+                      let rawR = abl[1].mData else { return noErr }
+                let ptrL = rawL.assumingMemoryBound(to: Float.self)
+                let ptrR = rawR.assumingMemoryBound(to: Float.self)
+                self.kernel.renderFrames(frameCount, intoLeft: ptrL, right: ptrR)
+                // Master gain: 24 voice × 2 channel のヘッドルームを 0.25 倍で確保。
                 for i in 0..<Int(frameCount) {
-                    ptr[i] *= 0.25
+                    ptrL[i] *= 0.25
+                    ptrR[i] *= 0.25
                 }
                 return noErr
             }
@@ -131,6 +136,11 @@ final class AudioEngine {
     /// Unison デチューン量 (cents) [0.0, 100.0]。
     func setUnisonDetuneCents(_ cents: Double) {
         kernel.setUnisonDetuneCents(cents)
+    }
+
+    /// Unison ステレオスプレッド [0.0, 1.0]。0.0 = モノ、1.0 = 最大スプレッド。
+    func setUnisonSpread(_ spread: Double) {
+        kernel.setUnisonSpread(spread)
     }
 
     /// Filter カットオフ周波数 Hz [20, 20000]。
