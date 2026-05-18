@@ -105,4 +105,8 @@
 - (void)setUnisonCount:(int)count { _synth->setUnisonCount(count); }
 - (void)setUnisonDetuneCents:(double)cents { _synth->setUnisonDetuneCents(cents); }
 
+- (void)setFilterCutoff:(double)hz { _synth->setFilterCutoff(hz); }
+- (void)setFilterResonance:(double)q { _synth->setFilterResonance(q); }
+- (void)setFilterType:(int)type { _synth->setFilterType(type); }
+
 @end

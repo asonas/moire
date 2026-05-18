@@ -46,6 +46,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setUnisonCount:(int)count NS_SWIFT_NAME(setUnisonCount(_:));
 - (void)setUnisonDetuneCents:(double)cents NS_SWIFT_NAME(setUnisonDetuneCents(_:));
 
+// Filter。cutoff Hz [20, 20000]、resonance [0.5, 20]、type は 0=LPF / 1=HPF / 2=BPF。
+- (void)setFilterCutoff:(double)hz NS_SWIFT_NAME(setFilterCutoff(_:));
+- (void)setFilterResonance:(double)q NS_SWIFT_NAME(setFilterResonance(_:));
+- (void)setFilterType:(int)type NS_SWIFT_NAME(setFilterType(_:));
+
 @end
 
 NS_ASSUME_NONNULL_END

@@ -20,6 +20,9 @@ final class AudioEngine {
         self.kernel.setRelease(seconds: 0.2)
         self.kernel.setUnisonCount(1)
         self.kernel.setUnisonDetuneCents(0.0)
+        self.kernel.setFilterCutoff(20000.0)
+        self.kernel.setFilterResonance(0.707)
+        self.kernel.setFilterType(0)  // LPF
     }
 
     func start() throws {
@@ -119,6 +122,21 @@ final class AudioEngine {
     /// Unison デチューン量 (cents) [0.0, 100.0]。
     func setUnisonDetuneCents(_ cents: Double) {
         kernel.setUnisonDetuneCents(cents)
+    }
+
+    /// Filter カットオフ周波数 Hz [20, 20000]。
+    func setFilterCutoff(_ hz: Double) {
+        kernel.setFilterCutoff(hz)
+    }
+
+    /// Filter レゾナンス [0.5, 20]。
+    func setFilterResonance(_ q: Double) {
+        kernel.setFilterResonance(q)
+    }
+
+    /// Filter タイプ (0=LPF, 1=HPF, 2=BPF)。
+    func setFilterType(_ type: Int) {
+        kernel.setFilterType(Int32(type))
     }
 
     var numFrames: Int { Int(kernel.numFrames) }

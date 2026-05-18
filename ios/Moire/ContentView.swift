@@ -14,6 +14,9 @@ struct ContentView: View {
     @State private var release: Double = 0.2
     @State private var unisonCount: Int = 1
     @State private var unisonDetune: Double = 0.0
+    @State private var filterCutoff: Double = 20000.0
+    @State private var filterResonance: Double = 0.707
+    @State private var filterType: Int = 0
 
     private let pianoNotes: [(label: String, midi: UInt8)] = [
         ("C4", 60), ("D4", 62), ("E4", 64), ("F4", 65),
@@ -133,6 +136,46 @@ struct ContentView: View {
             }
             .padding(.horizontal)
 
+            GroupBox(label: Text("Filter")) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker("Type", selection: $filterType) {
+                        Text("LPF").tag(0)
+                        Text("HPF").tag(1)
+                        Text("BPF").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: filterType) { _, newValue in
+                        engine.setFilterType(newValue)
+                    }
+
+                    HStack {
+                        Text("Cutoff").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                        Slider(value: Binding(
+                            get: { cutoffHzToSlider(filterCutoff) },
+                            set: { filterCutoff = cutoffSliderToHz($0) }
+                        ), in: 0...1)
+                        Text(filterCutoff >= 1000 ? "\(Int(filterCutoff / 1000)) kHz" : "\(Int(filterCutoff)) Hz")
+                            .font(.caption.monospaced())
+                            .frame(width: 70, alignment: .trailing)
+                    }
+                    .onChange(of: filterCutoff) { _, newValue in
+                        engine.setFilterCutoff(newValue)
+                    }
+
+                    HStack {
+                        Text("Reso").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                        Slider(value: $filterResonance, in: 0.5...20)
+                        Text(String(format: "%.1f", filterResonance))
+                            .font(.caption.monospaced())
+                            .frame(width: 70, alignment: .trailing)
+                    }
+                    .onChange(of: filterResonance) { _, newValue in
+                        engine.setFilterResonance(newValue)
+                    }
+                }
+            }
+            .padding(.horizontal)
+
             HStack(spacing: 6) {
                 ForEach(pianoNotes, id: \.midi) { note in
                     PianoKey(
@@ -187,6 +230,14 @@ struct ContentView: View {
             midiManager.stop()
             engine.stop()
         }
+    }
+
+    private func cutoffSliderToHz(_ v: Double) -> Double {
+        return 20.0 * pow(1000.0, v)  // 20Hz -> 20kHz (log scale)
+    }
+
+    private func cutoffHzToSlider(_ hz: Double) -> Double {
+        return log(hz / 20.0) / log(1000.0)
     }
 
     private func applyWavetable(_ name: String) {
