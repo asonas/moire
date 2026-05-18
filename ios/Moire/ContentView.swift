@@ -6,7 +6,13 @@ struct ContentView: View {
     @State private var lastEvent: String = "待機中"
     @State private var errorMessage: String?
     @State private var selectedWavetable: String = "(internal sine)"
-    @State private var framePosition: Double = 0.0
+    @State private var osc1FramePosition: Double = 0.0
+    @State private var osc2FramePosition: Double = 0.0
+    @State private var osc1Detune: Double = 0.0
+    @State private var osc2Detune: Double = 0.0
+    @State private var osc1Level: Double = 1.0
+    @State private var osc2Level: Double = 0.0
+    @State private var osc2Enabled: Bool = false
     @State private var frameMax: Double = 0.0
     @State private var attack: Double = 0.005
     @State private var decay: Double = 0.1
@@ -67,18 +73,6 @@ struct ContentView: View {
                     applyWavetable(new)
                 }
 
-                HStack {
-                    Text("Frame")
-                        .font(.caption)
-                        .frame(width: 60, alignment: .leading)
-                    Slider(value: $framePosition, in: 0...max(0.001, frameMax))
-                        .onChange(of: framePosition) { _, new in
-                            engine.setOsc1FramePosition(new)
-                        }
-                    Text(String(format: "%.2f / %.0f", framePosition, frameMax))
-                        .font(.caption.monospaced())
-                        .frame(width: 80, alignment: .trailing)
-                }
             }
             .padding(.horizontal)
 
@@ -206,6 +200,58 @@ struct ContentView: View {
                 }
                 GroupBox(label: Text("LFO")) {
                     lfoContent
+                }
+                GroupBox(label: Text("Oscillators")) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        // Osc 1 section
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Osc 1").font(.caption.bold())
+                            HStack {
+                                Text("Detune").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                                Slider(value: $osc1Detune, in: -24.0...24.0)
+                                Text(String(format: "%+.1f st", osc1Detune)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
+                            }
+                            .onChange(of: osc1Detune) { _, v in engine.setOsc1Detune(v) }
+                            HStack {
+                                Text("Level").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                                Slider(value: $osc1Level, in: 0.0...1.0)
+                                Text(String(format: "%.2f", osc1Level)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
+                            }
+                            .onChange(of: osc1Level) { _, v in engine.setOsc1Level(v) }
+                            HStack {
+                                Text("Frame").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                                Slider(value: $osc1FramePosition, in: 0.0...max(0.001, frameMax))
+                                Text(String(format: "%.2f", osc1FramePosition)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
+                            }
+                            .onChange(of: osc1FramePosition) { _, v in engine.setOsc1FramePosition(v) }
+                        }
+
+                        Divider()
+
+                        // Osc 2 section
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle("Osc 2", isOn: $osc2Enabled).font(.caption.bold())
+                                .onChange(of: osc2Enabled) { _, v in engine.setOsc2Enabled(v) }
+                            HStack {
+                                Text("Detune").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                                Slider(value: $osc2Detune, in: -24.0...24.0).disabled(!osc2Enabled)
+                                Text(String(format: "%+.1f st", osc2Detune)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
+                            }
+                            .onChange(of: osc2Detune) { _, v in engine.setOsc2Detune(v) }
+                            HStack {
+                                Text("Level").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                                Slider(value: $osc2Level, in: 0.0...1.0).disabled(!osc2Enabled)
+                                Text(String(format: "%.2f", osc2Level)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
+                            }
+                            .onChange(of: osc2Level) { _, v in engine.setOsc2Level(v) }
+                            HStack {
+                                Text("Frame").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
+                                Slider(value: $osc2FramePosition, in: 0.0...max(0.001, frameMax)).disabled(!osc2Enabled)
+                                Text(String(format: "%.2f", osc2FramePosition)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
+                            }
+                            .onChange(of: osc2FramePosition) { _, v in engine.setOsc2FramePosition(v) }
+                        }
+                    }
                 }
             }
             .padding(.horizontal)
@@ -438,7 +484,8 @@ struct ContentView: View {
             // 内蔵サイン波: kernel は init 状態 (num_frames=1) に戻せない (load API しかない)。
             // 代替: 単一フレームの sine_to_saw を frame 0 で使う形でも代替可だが、
             // ここは "プリセット切替時に loadWavetable に失敗したらそのまま" の挙動でよい。
-            framePosition = 0.0
+            osc1FramePosition = 0.0
+            osc2FramePosition = 0.0
             frameMax = 0.0
             engine.setOsc1FramePosition(0.0)
             engine.setOsc2FramePosition(0.0)
@@ -451,7 +498,8 @@ struct ContentView: View {
         }
         errorMessage = nil
         frameMax = Double(max(engine.numFrames - 1, 0))
-        framePosition = 0.0
+        osc1FramePosition = 0.0
+        osc2FramePosition = 0.0
         engine.setOsc1FramePosition(0.0)
         engine.setOsc2FramePosition(0.0)
     }
