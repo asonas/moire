@@ -298,6 +298,15 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
   const double filter_env_depth_val = filter_env_depth_.load(std::memory_order_relaxed);
   const double lfo_depth = lfo_depth_.load(std::memory_order_relaxed);
   const LfoDestination lfo_dest = lfo_destination_.load(std::memory_order_relaxed);
+  const double osc1_detune = osc1_detune_semitones_.load(std::memory_order_relaxed);
+  const double osc2_detune = osc2_detune_semitones_.load(std::memory_order_relaxed);
+  const double osc1_level = osc1_level_.load(std::memory_order_relaxed);
+  const double osc2_level = osc2_level_.load(std::memory_order_relaxed);
+  const bool osc2_enabled = osc2_enabled_.load(std::memory_order_relaxed);
+
+  const double osc1_pitch_factor_base = std::pow(2.0, osc1_detune / 12.0);
+  const double osc2_pitch_factor_base = std::pow(2.0, osc2_detune / 12.0);
+
   constexpr double kOctaveRange = 4.0;
   constexpr double kPitchSemitoneRange = 12.0;
   const double num_frames_d = static_cast<double>(store_.numFrames());
@@ -306,7 +315,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     const float lfo_value = lfo_.tick();
     const double lfo_mod = static_cast<double>(lfo_value) * lfo_depth;
 
-    double pitch_factor = 1.0;
+    double lfo_pitch_factor = 1.0;
     double frame_pos_offset = 0.0;
     double cutoff_lfo_octaves = 0.0;
     float vol_factor = 1.0f;
@@ -314,7 +323,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
 
     switch (lfo_dest) {
       case LfoDestination::Pitch:
-        pitch_factor = std::pow(2.0, lfo_mod * kPitchSemitoneRange / 12.0);
+        lfo_pitch_factor = std::pow(2.0, lfo_mod * kPitchSemitoneRange / 12.0);
         break;
       case LfoDestination::Cutoff:
         cutoff_lfo_octaves = lfo_mod * kOctaveRange;
@@ -332,26 +341,37 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
         break;
     }
 
+    const double osc1_pitch_factor = lfo_pitch_factor * osc1_pitch_factor_base;
+    const double osc2_pitch_factor = lfo_pitch_factor * osc2_pitch_factor_base;
+
     float sum_l = 0.0f;
     float sum_r = 0.0f;
     for (auto& slot : voices_) {
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
       const float filter_env_level = slot.filter_env.tick();
-      const float raw = slot.voice.processSample(store_, pitch_factor, frame_pos_offset)
-                        * env_level * slot.cluster_gain * vol_factor;
+
+      const float sample1 = slot.voice.processSample(store_, osc1_pitch_factor, frame_pos_offset);
+      float mixed = sample1 * static_cast<float>(osc1_level);
+      if (osc2_enabled) {
+        const float sample2 = slot.voice2.processSample(store_, osc2_pitch_factor, frame_pos_offset);
+        mixed += sample2 * static_cast<float>(osc2_level);
+      }
+      const float raw = mixed * env_level * slot.cluster_gain * vol_factor;
 
       const double total_cutoff_octaves =
           filter_env_depth_val * static_cast<double>(filter_env_level) * kOctaveRange
           + cutoff_lfo_octaves;
       const double modulated_cutoff = base_cutoff * std::pow(2.0, total_cutoff_octaves);
       const float filtered = slot.filter.process(raw, modulated_cutoff);
+
       float effective_pan_l = slot.pan_l;
       float effective_pan_r = slot.pan_r;
       if (lfo_dest == LfoDestination::Pan) {
         const float effective_pan_position = std::clamp(slot.pan_position + pan_shift, -1.0f, 1.0f);
         compute_pan_gains(effective_pan_position, effective_pan_l, effective_pan_r);
       }
+
       sum_l += filtered * effective_pan_l;
       sum_r += filtered * effective_pan_r;
 

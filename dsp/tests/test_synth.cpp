@@ -773,3 +773,50 @@ TEST_CASE("Synth clamps multi-osc setters") {
   synth.setOsc2Enabled(true);   CHECK(synth.osc2Enabled() == true);
   synth.setOsc2Enabled(false);  CHECK(synth.osc2Enabled() == false);
 }
+
+TEST_CASE("Osc 2 enabled adds second oscillator at detuned pitch") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  synth.setOsc1Level(1.0);
+  synth.setOsc2Level(1.0);
+  synth.setOsc2Detune(12.0);
+  synth.setOsc2Enabled(true);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  std::vector<float> outL(4800), outR(4800);
+  synth.renderFrames(4800, outL.data(), outR.data());
+
+  int crossings = 0;
+  for (std::size_t i = 1; i < outL.size(); ++i) {
+    if ((outL[i-1] < 0.0f) != (outL[i] < 0.0f)) ++crossings;
+  }
+  CHECK(crossings > 130);
+}
+
+TEST_CASE("Osc 2 disabled silences second oscillator") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  synth.setOsc1Level(1.0);
+  synth.setOsc2Level(1.0);
+  synth.setOsc2Detune(12.0);
+  synth.setOsc2Enabled(false);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  std::vector<float> outL(4800), outR(4800);
+  synth.renderFrames(4800, outL.data(), outR.data());
+
+  int crossings = 0;
+  for (std::size_t i = 1; i < outL.size(); ++i) {
+    if ((outL[i-1] < 0.0f) != (outL[i] < 0.0f)) ++crossings;
+  }
+  CHECK(crossings < 110);
+  CHECK(crossings > 70);
+}
