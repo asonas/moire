@@ -33,6 +33,13 @@ final class AudioEngine {
         self.kernel.setLfoWaveform(0)  // Sine
         self.kernel.setLfoDepth(0.0)
         self.kernel.setLfoDestination(0)  // None
+        self.kernel.setOsc1Detune(0.0)
+        self.kernel.setOsc2Detune(0.0)
+        self.kernel.setOsc1Level(1.0)
+        self.kernel.setOsc2Level(0.0)
+        self.kernel.setOsc2Enabled(false)
+        self.kernel.setOsc1FramePosition(0.0)
+        self.kernel.setOsc2FramePosition(0.0)
     }
 
     func start() throws {
@@ -103,10 +110,14 @@ final class AudioEngine {
         return kernel.loadWavetable(fromFile: url.path)
     }
 
-    /// Frame Position [0.0, numFrames - 1]。範囲外は clamp。
-    func setFramePosition(_ position: Double) {
-        kernel.setFramePosition(position)
-    }
+    func setOsc1FramePosition(_ position: Double) { kernel.setOsc1FramePosition(position) }
+    func setOsc2FramePosition(_ position: Double) { kernel.setOsc2FramePosition(position) }
+
+    func setOsc1Detune(_ semitones: Double) { kernel.setOsc1Detune(semitones) }
+    func setOsc2Detune(_ semitones: Double) { kernel.setOsc2Detune(semitones) }
+    func setOsc1Level(_ level: Double) { kernel.setOsc1Level(level) }
+    func setOsc2Level(_ level: Double) { kernel.setOsc2Level(level) }
+    func setOsc2Enabled(_ enabled: Bool) { kernel.setOsc2Enabled(enabled) }
 
     /// ADSR Attack 時間 (秒)。
     func setAttack(seconds: Double) {

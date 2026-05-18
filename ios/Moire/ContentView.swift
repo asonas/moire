@@ -73,7 +73,7 @@ struct ContentView: View {
                         .frame(width: 60, alignment: .leading)
                     Slider(value: $framePosition, in: 0...max(0.001, frameMax))
                         .onChange(of: framePosition) { _, new in
-                            engine.setFramePosition(new)
+                            engine.setOsc1FramePosition(new)
                         }
                     Text(String(format: "%.2f / %.0f", framePosition, frameMax))
                         .font(.caption.monospaced())
@@ -440,7 +440,8 @@ struct ContentView: View {
             // ここは "プリセット切替時に loadWavetable に失敗したらそのまま" の挙動でよい。
             framePosition = 0.0
             frameMax = 0.0
-            engine.setFramePosition(0.0)
+            engine.setOsc1FramePosition(0.0)
+            engine.setOsc2FramePosition(0.0)
             return
         }
         let ok = engine.loadWavetable(named: name)
@@ -451,7 +452,8 @@ struct ContentView: View {
         errorMessage = nil
         frameMax = Double(max(engine.numFrames - 1, 0))
         framePosition = 0.0
-        engine.setFramePosition(0.0)
+        engine.setOsc1FramePosition(0.0)
+        engine.setOsc2FramePosition(0.0)
     }
 }
 

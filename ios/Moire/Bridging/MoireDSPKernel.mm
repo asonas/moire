@@ -79,9 +79,13 @@
     return YES;
 }
 
-- (void)setFramePosition:(double)position {
-    _synth->setFramePosition(position);
-}
+- (void)setOsc1FramePosition:(double)position { _synth->setOsc1FramePosition(position); }
+- (void)setOsc2FramePosition:(double)position { _synth->setOsc2FramePosition(position); }
+- (void)setOsc1Detune:(double)semitones { _synth->setOsc1Detune(semitones); }
+- (void)setOsc2Detune:(double)semitones { _synth->setOsc2Detune(semitones); }
+- (void)setOsc1Level:(double)level { _synth->setOsc1Level(level); }
+- (void)setOsc2Level:(double)level { _synth->setOsc2Level(level); }
+- (void)setOsc2Enabled:(BOOL)enabled { _synth->setOsc2Enabled(enabled); }
 
 - (NSUInteger)numFrames {
     return static_cast<NSUInteger>(_synth->numFrames());

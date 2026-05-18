@@ -4,7 +4,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// moire::Synth (24 voice polyphonic with unison support) を内包する Obj-C++ ブリッジ。
 /// Swift から見える API は init / noteOn / noteOff / allNotesOff / setGain /
-/// loadWavetableFromFile / setFramePosition / numFrames / renderFrames:intoLeft:right:。
+/// loadWavetableFromFile / setOsc1FramePosition / setOsc2FramePosition / numFrames / renderFrames:intoLeft:right:。
 /// renderFrames:intoLeft:right: は AVAudioSourceNode のステレオレンダリングコールバック内から
 /// 1 ブロックぶん一括で呼ばれる。左右チャンネルは非インターリーブ (planar) バッファで返す。
 @interface MoireDSPKernel : NSObject
@@ -28,8 +28,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// 失敗時 (read 失敗 / frame size 未推定) は kernel 状態を変えず false を返す。
 - (BOOL)loadWavetableFromFile:(NSString *)path NS_SWIFT_NAME(loadWavetable(fromFile:));
 
-/// Frame Position [0.0, numFrames - 1]。範囲外は clamp。
-- (void)setFramePosition:(double)position;
+- (void)setOsc1FramePosition:(double)position NS_SWIFT_NAME(setOsc1FramePosition(_:));
+- (void)setOsc2FramePosition:(double)position NS_SWIFT_NAME(setOsc2FramePosition(_:));
+
+// Multi-oscillator (main thread)。
+- (void)setOsc1Detune:(double)semitones NS_SWIFT_NAME(setOsc1Detune(_:));
+- (void)setOsc2Detune:(double)semitones NS_SWIFT_NAME(setOsc2Detune(_:));
+- (void)setOsc1Level:(double)level NS_SWIFT_NAME(setOsc1Level(_:));
+- (void)setOsc2Level:(double)level NS_SWIFT_NAME(setOsc2Level(_:));
+- (void)setOsc2Enabled:(BOOL)enabled NS_SWIFT_NAME(setOsc2Enabled(_:));
 
 /// 現在ロード済みのフレーム数。init 直後は 1 (内蔵サイン波)。
 @property (nonatomic, readonly) NSUInteger numFrames;
