@@ -154,6 +154,14 @@ double Synth::unisonDetuneCents() const noexcept {
   return unison_detune_cents_.load(std::memory_order_relaxed);
 }
 
+void Synth::setUnisonSpread(double spread) noexcept {
+  unison_spread_.store(std::clamp(spread, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+double Synth::unisonSpread() const noexcept {
+  return unison_spread_.load(std::memory_order_relaxed);
+}
+
 Synth::VoiceSlot& Synth::allocateVoice() noexcept {
   // Priority 1: 完全に idle な voice (active=false かつ midi_note=-1)
   for (auto& slot : voices_) {

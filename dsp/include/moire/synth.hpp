@@ -67,8 +67,10 @@ class Synth {
   // Unison (main thread)。count は [1, kMaxUnison] にクランプ。cents は [0, 100] にクランプ。
   void setUnisonCount(int count) noexcept;
   void setUnisonDetuneCents(double cents) noexcept;
+  void setUnisonSpread(double spread) noexcept;  // clamp [0, 1]
   int unisonCount() const noexcept;
   double unisonDetuneCents() const noexcept;
+  double unisonSpread() const noexcept;
 
   void noteOn(int midi, int velocity) noexcept;
   void noteOff(int midi) noexcept;
@@ -112,6 +114,7 @@ class Synth {
   std::uint32_t next_cluster_id_ = 1;
   std::atomic<int> unison_count_{1};
   std::atomic<double> unison_detune_cents_{0.0};
+  std::atomic<double> unison_spread_{0.0};
   std::atomic<double> base_filter_cutoff_hz_{20000.0};
   std::atomic<double> filter_env_depth_{0.0};
   LFO lfo_;
