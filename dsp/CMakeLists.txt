@@ -27,6 +27,7 @@ target_sources(moire_dsp
     src/synth.cpp
     src/envelope.cpp
     src/filter.cpp
+    src/lfo.cpp
 )
 target_sources(moire_dsp PRIVATE
   include/moire/version.hpp
@@ -41,6 +42,7 @@ target_sources(moire_dsp PRIVATE
   include/moire/synth.hpp
   include/moire/envelope.hpp
   include/moire/filter.hpp
+  include/moire/lfo.hpp
 )
 set_source_files_properties(
   include/moire/version.hpp
@@ -55,6 +57,7 @@ set_source_files_properties(
   include/moire/synth.hpp
   include/moire/envelope.hpp
   include/moire/filter.hpp
+  include/moire/lfo.hpp
   PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
