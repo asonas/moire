@@ -26,6 +26,8 @@ class Filter {
 
   // RT thread。1 サンプル処理。
   float process(float input) noexcept;
+  // RT thread。cutoff を明示的に渡す版。env モジュレーション用。Q と Type は内部 atomic を使う。
+  float process(float input, double cutoff_hz) noexcept;
 
   // RT thread。状態を 0 にリセット。
   void reset() noexcept;

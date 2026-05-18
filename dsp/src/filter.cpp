@@ -38,12 +38,18 @@ void Filter::reset() noexcept {
   ic2eq_ = 0.0f;
 }
 
+static constexpr double kPi = 3.14159265358979323846;
+
 float Filter::process(float input) noexcept {
   const double cutoff = cutoff_hz_.load(std::memory_order_relaxed);
+  return process(input, cutoff);
+}
+
+float Filter::process(float input, double cutoff_hz) noexcept {
   const double q = resonance_.load(std::memory_order_relaxed);
   const Type type = type_.load(std::memory_order_relaxed);
 
-  static constexpr double kPi = 3.14159265358979323846;
+  const double cutoff = std::clamp(cutoff_hz, 20.0, 20000.0);
   const double g = std::tan(kPi * cutoff / sample_rate_);
   const double k = 1.0 / q;
   const double a1 = 1.0 / (1.0 + g * (g + k));

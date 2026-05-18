@@ -114,6 +114,43 @@ TEST_CASE("Filter BPF peaks near cutoff") {
   CHECK(rms(on_out) > rms(high_out) * 3.0);
 }
 
+TEST_CASE("Filter process with explicit cutoff matches internal atomic version") {
+  moire::Filter f;
+  f.setSampleRate(kSampleRate);
+  f.setType(moire::Filter::Type::LPF);
+  f.setResonance(0.707);
+  f.setCutoffHz(1000.0);
+
+  auto sig = generate_sine(500.0, 1024);
+
+  moire::Filter g_filter;
+  g_filter.setSampleRate(kSampleRate);
+  g_filter.setType(moire::Filter::Type::LPF);
+  g_filter.setResonance(0.707);
+
+  for (std::size_t i = 0; i < sig.size(); ++i) {
+    const float a = f.process(sig[i]);
+    const float b = g_filter.process(sig[i], 1000.0);
+    CHECK(a == doctest::Approx(b).epsilon(1e-6));
+  }
+}
+
+TEST_CASE("Filter process with cutoff override clamps out-of-range values") {
+  moire::Filter f;
+  f.setSampleRate(kSampleRate);
+  f.setType(moire::Filter::Type::LPF);
+  f.setResonance(0.707);
+
+  auto sig = generate_sine(1000.0, 4800);
+  std::vector<float> low_clamp(sig.size());
+  std::vector<float> high_clamp(sig.size());
+  for (std::size_t i = 0; i < sig.size(); ++i) low_clamp[i] = f.process(sig[i], 0.0);
+  f.reset();
+  for (std::size_t i = 0; i < sig.size(); ++i) high_clamp[i] = f.process(sig[i], 100000.0);
+
+  CHECK(rms(low_clamp) < rms(high_clamp));
+}
+
 TEST_CASE("Filter stays finite at extreme cutoff and resonance") {
   moire::Filter f;
   f.setSampleRate(kSampleRate);
