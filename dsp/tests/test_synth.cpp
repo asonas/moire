@@ -759,3 +759,17 @@ TEST_CASE("Voice with default pan_position 0 sends equal signal to both channels
     CHECK(outL[i] == doctest::Approx(outR[i]).epsilon(1e-6));
   }
 }
+
+TEST_CASE("Synth clamps multi-osc setters") {
+  moire::Synth synth;
+  synth.setOsc1Detune(-100.0);  CHECK(synth.osc1Detune() == doctest::Approx(-24.0));
+  synth.setOsc1Detune(100.0);   CHECK(synth.osc1Detune() == doctest::Approx(24.0));
+  synth.setOsc2Detune(-100.0);  CHECK(synth.osc2Detune() == doctest::Approx(-24.0));
+  synth.setOsc2Detune(100.0);   CHECK(synth.osc2Detune() == doctest::Approx(24.0));
+  synth.setOsc1Level(-1.0);     CHECK(synth.osc1Level() == doctest::Approx(0.0));
+  synth.setOsc1Level(2.0);      CHECK(synth.osc1Level() == doctest::Approx(1.0));
+  synth.setOsc2Level(-1.0);     CHECK(synth.osc2Level() == doctest::Approx(0.0));
+  synth.setOsc2Level(2.0);      CHECK(synth.osc2Level() == doctest::Approx(1.0));
+  synth.setOsc2Enabled(true);   CHECK(synth.osc2Enabled() == true);
+  synth.setOsc2Enabled(false);  CHECK(synth.osc2Enabled() == false);
+}

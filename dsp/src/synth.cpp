@@ -52,15 +52,43 @@ void Synth::loadWavetable(std::span<const float> data, std::size_t num_frames) n
   }
 }
 
-void Synth::setFramePosition(double position) noexcept {
-  for (auto& slot : voices_) {
-    slot.voice.setFramePosition(position);
-  }
-}
-
 std::size_t Synth::numFrames() const noexcept {
   return store_.numFrames();
 }
+
+void Synth::setOsc1Detune(double semitones) noexcept {
+  osc1_detune_semitones_.store(std::clamp(semitones, -24.0, 24.0), std::memory_order_relaxed);
+}
+
+void Synth::setOsc2Detune(double semitones) noexcept {
+  osc2_detune_semitones_.store(std::clamp(semitones, -24.0, 24.0), std::memory_order_relaxed);
+}
+
+void Synth::setOsc1Level(double level) noexcept {
+  osc1_level_.store(std::clamp(level, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+void Synth::setOsc2Level(double level) noexcept {
+  osc2_level_.store(std::clamp(level, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+void Synth::setOsc2Enabled(bool enabled) noexcept {
+  osc2_enabled_.store(enabled, std::memory_order_relaxed);
+}
+
+void Synth::setOsc1FramePosition(double position) noexcept {
+  for (auto& slot : voices_) slot.voice.setFramePosition(position);
+}
+
+void Synth::setOsc2FramePosition(double position) noexcept {
+  for (auto& slot : voices_) slot.voice2.setFramePosition(position);
+}
+
+double Synth::osc1Detune() const noexcept { return osc1_detune_semitones_.load(std::memory_order_relaxed); }
+double Synth::osc2Detune() const noexcept { return osc2_detune_semitones_.load(std::memory_order_relaxed); }
+double Synth::osc1Level() const noexcept { return osc1_level_.load(std::memory_order_relaxed); }
+double Synth::osc2Level() const noexcept { return osc2_level_.load(std::memory_order_relaxed); }
+bool Synth::osc2Enabled() const noexcept { return osc2_enabled_.load(std::memory_order_relaxed); }
 
 void Synth::setFilterCutoff(double hz) noexcept {
   const double clamped = std::clamp(hz, 20.0, 20000.0);

@@ -27,7 +27,6 @@ class Synth {
 
   void setSampleRate(double sr) noexcept;
   void loadWavetable(std::span<const float> data, std::size_t num_frames) noexcept;
-  void setFramePosition(double position) noexcept;
   std::size_t numFrames() const noexcept;
 
   // ADSR (main thread)。値は全 voice の envelope に同じ値を伝搬する。
@@ -64,6 +63,23 @@ class Synth {
   void setLfoWaveform(int waveform) noexcept;  // 0=Sine, 1=Triangle, 2=Square, 3=Saw
   void setLfoDepth(double depth) noexcept;     // clamp [0, 1]
   void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition, 5=Pan
+
+  // Multi-oscillator (main thread)。
+  void setOsc1Detune(double semitones) noexcept;
+  void setOsc2Detune(double semitones) noexcept;
+  void setOsc1Level(double level) noexcept;
+  void setOsc2Level(double level) noexcept;
+  void setOsc2Enabled(bool enabled) noexcept;
+
+  void setOsc1FramePosition(double position) noexcept;
+  void setOsc2FramePosition(double position) noexcept;
+
+  // Observation (test 用)
+  double osc1Detune() const noexcept;
+  double osc2Detune() const noexcept;
+  double osc1Level() const noexcept;
+  double osc2Level() const noexcept;
+  bool osc2Enabled() const noexcept;
 
   // Unison (main thread)。count は [1, kMaxUnison] にクランプ。cents は [0, 100] にクランプ。
   void setUnisonCount(int count) noexcept;
@@ -109,6 +125,12 @@ class Synth {
       }
     }
   }
+
+  std::atomic<double> osc1_detune_semitones_{0.0};
+  std::atomic<double> osc2_detune_semitones_{0.0};
+  std::atomic<double> osc1_level_{1.0};
+  std::atomic<double> osc2_level_{0.0};
+  std::atomic<bool> osc2_enabled_{false};
 
   WavetableStore store_;
   double sample_rate_ = 48000.0;
