@@ -422,6 +422,37 @@ TEST_CASE("renderFrames output stays within [-1, 1] even with high voice count")
   CHECK(peak <= 1.0f);
 }
 
+TEST_CASE("Synth filter LPF at low cutoff attenuates high pitch") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+
+  synth.noteOn(96, 100);  // ~2093 Hz
+
+  synth.setFilterCutoff(20000.0);
+  std::vector<float> open(4800);
+  synth.renderFrames(4800, open.data());
+  double open_rms = 0.0;
+  for (float s : open) open_rms += static_cast<double>(s) * s;
+  open_rms = std::sqrt(open_rms / open.size());
+
+  synth.allNotesOff();
+  for (int i = 0; i < 200; ++i) synth.renderFrames(open.size(), open.data());
+
+  synth.setFilterCutoff(200.0);
+  synth.noteOn(96, 100);
+  std::vector<float> filtered(4800);
+  synth.renderFrames(4800, filtered.data());
+  double filt_rms = 0.0;
+  for (float s : filtered) filt_rms += static_cast<double>(s) * s;
+  filt_rms = std::sqrt(filt_rms / filtered.size());
+
+  CHECK(filt_rms < open_rms * 0.3);
+}
+
 TEST_CASE("Synth clamps unison count and detune setters") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);

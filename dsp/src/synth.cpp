@@ -147,6 +147,7 @@ void Synth::noteOn(int midi, int velocity) noexcept {
 
     VoiceSlot& slot = allocateVoice();
     slot.active.store(false, std::memory_order_release);
+    slot.filter.reset();
     slot.midi_note = midi;
     slot.start_tick = ++tick_counter_;
     slot.cluster_id = cluster_id;
@@ -187,7 +188,8 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
     for (auto& slot : voices_) {
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
-      sum += slot.voice.processSample(store_) * env_level * slot.cluster_gain;
+      const float raw = slot.voice.processSample(store_) * env_level * slot.cluster_gain;
+      sum += slot.filter.process(raw);
       if (slot.envelope.isIdle()) {
         // Release 完了。voice を解放。next allocateVoice がここを拾う。
         slot.active.store(false, std::memory_order_release);
