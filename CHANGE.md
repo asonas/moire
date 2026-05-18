@@ -2,6 +2,24 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M5f: Filter envelope (±4 octave cutoff モジュレーション + 2 列 UI レイアウト)
+
+- 2026-05-18 merged from `feature/m5f-filter-envelope`
+- 計画: [docs/superpowers/plans/2026-05-18-moire-m5f-filter-envelope.md](docs/superpowers/plans/2026-05-18-moire-m5f-filter-envelope.md)
+
+変更点:
+
+- `moire::Filter` に `process(input, cutoff_hz)` overload を追加。既存 `process(input)` は新 overload に委譲する形で内部一本化、cutoff のみ呼び出し側から渡せるようになった
+- `VoiceSlot` に `Envelope filter_env` を追加し、`noteOn` / `noteOff` / `allNotesOff` で amp envelope と同時にトリガする経路を 4 箇所に挿入
+- `Synth` に `base_filter_cutoff_hz_` と `filter_env_depth_` の atomic を追加。`setFilterEnvAttack` / `setFilterEnvDecay` / `setFilterEnvSustain` / `setFilterEnvRelease` / `setFilterEnvDepth` setter を公開
+- `setFilterCutoff` は base atomic と per-voice filter atomic の両方を同期更新するよう拡張
+- `renderFrames` で毎サンプル `modulated_cutoff = base * 2^(depth * filter_env_level * 4.0)` を計算し、`filter.process(raw, modulated_cutoff)` 新 overload に渡す。±4 octave のレンジで cutoff を変調する
+- iOS: `MoireDSPKernel` / AudioEngine に対応 setter を追加、ContentView に Filter Env GroupBox (A/D/S/R + Depth スライダー) を追加
+- ContentView を 2 列 `LazyVGrid` レイアウトに refactor。左列に ADSR / Unison、右列に Filter / Filter Env を配置し、iPad の横幅を活用。鍵盤と Panic ボタンはグリッド外で全幅を保つ
+- ScrollView で外側をラップし、縦に伸びても収まるよう構造を変更
+- DSP テスト 70 → 75 件 (+5: filter process overload 整合 / clamp / filter env modulation の positive / depth=0 / negative)
+- iOS ビルド成功、warning なし
+
 ## M5e: per-voice Filter (TPT SVF、LPF / HPF / BPF)
 
 - 2026-05-18 merged from `feature/m5e-filter`
