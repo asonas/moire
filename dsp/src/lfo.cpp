@@ -6,7 +6,7 @@
 namespace moire {
 
 namespace {
-[[maybe_unused]] constexpr double kTwoPi = 6.28318530717958647692;
+constexpr double kTwoPi = 6.28318530717958647692;
 }
 
 void LFO::setSampleRate(double sr) noexcept {
@@ -34,7 +34,31 @@ void LFO::reset() noexcept {
 }
 
 float LFO::tick() noexcept {
-  return 0.0f;
+  const double rate = rate_hz_.load(std::memory_order_relaxed);
+  const Waveform wf = waveform_.load(std::memory_order_relaxed);
+
+  float out = 0.0f;
+  switch (wf) {
+    case Waveform::Sine:
+      out = static_cast<float>(std::sin(kTwoPi * phase_));
+      break;
+    case Waveform::Triangle:
+      out = phase_ < 0.5
+        ? static_cast<float>(-1.0 + 4.0 * phase_)
+        : static_cast<float>(3.0 - 4.0 * phase_);
+      break;
+    case Waveform::Square:
+      out = phase_ < 0.5 ? 1.0f : -1.0f;
+      break;
+    case Waveform::Saw:
+      out = static_cast<float>(2.0 * phase_ - 1.0);
+      break;
+  }
+
+  phase_ += rate / sample_rate_;
+  if (phase_ >= 1.0) phase_ -= 1.0;
+
+  return out;
 }
 
 }  // namespace moire
