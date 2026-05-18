@@ -7,6 +7,7 @@
 #include <span>
 
 #include "moire/envelope.hpp"
+#include "moire/filter.hpp"
 #include "moire/wavetable_store.hpp"
 #include "moire/wavetable_voice.hpp"
 
@@ -34,6 +35,11 @@ class Synth {
   void setSustain(double level) noexcept;
   void setRelease(double seconds) noexcept;
 
+  // Filter (main thread)。全 voice に同じ値を伝搬する。
+  void setFilterCutoff(double hz) noexcept;
+  void setFilterResonance(double q) noexcept;
+  void setFilterType(int type) noexcept;  // 0=LPF, 1=HPF, 2=BPF
+
   // Unison (main thread)。count は [1, kMaxUnison] にクランプ。cents は [0, 100] にクランプ。
   void setUnisonCount(int count) noexcept;
   void setUnisonDetuneCents(double cents) noexcept;
@@ -52,6 +58,7 @@ class Synth {
   struct VoiceSlot {
     WavetableVoice voice;
     Envelope envelope;
+    Filter filter;
     std::atomic<bool> active{false};
     int midi_note = -1;        // main thread only。Release 中も保持。
     std::uint64_t start_tick = 0;

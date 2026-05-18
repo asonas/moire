@@ -18,6 +18,7 @@ Synth::Synth() {
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.envelope.setSampleRate(sample_rate_);
+    slot.filter.setSampleRate(sample_rate_);
   }
 }
 
@@ -26,6 +27,7 @@ void Synth::setSampleRate(double sr) noexcept {
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.envelope.setSampleRate(sample_rate_);
+    slot.filter.setSampleRate(sample_rate_);
   }
 }
 
@@ -44,6 +46,21 @@ void Synth::setFramePosition(double position) noexcept {
 
 std::size_t Synth::numFrames() const noexcept {
   return store_.numFrames();
+}
+
+void Synth::setFilterCutoff(double hz) noexcept {
+  for (auto& slot : voices_) slot.filter.setCutoffHz(hz);
+}
+
+void Synth::setFilterResonance(double q) noexcept {
+  for (auto& slot : voices_) slot.filter.setResonance(q);
+}
+
+void Synth::setFilterType(int type) noexcept {
+  Filter::Type t = Filter::Type::LPF;
+  if (type == 1) t = Filter::Type::HPF;
+  else if (type == 2) t = Filter::Type::BPF;
+  for (auto& slot : voices_) slot.filter.setType(t);
 }
 
 void Synth::setAttack(double seconds) noexcept {
