@@ -221,7 +221,8 @@ struct ContentView: View {
                             HStack {
                                 Text("Frame").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
                                 Slider(value: $osc1FramePosition, in: 0.0...max(0.001, frameMax))
-                                Text(String(format: "%.2f", osc1FramePosition)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
+                                    .disabled(frameMax <= 0)
+                                Text(String(format: "%.2f / %.0f", osc1FramePosition, frameMax)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
                             }
                             .onChange(of: osc1FramePosition) { _, v in engine.setOsc1FramePosition(v) }
                         }
@@ -246,8 +247,9 @@ struct ContentView: View {
                             .onChange(of: osc2Level) { _, v in engine.setOsc2Level(v) }
                             HStack {
                                 Text("Frame").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                                Slider(value: $osc2FramePosition, in: 0.0...max(0.001, frameMax)).disabled(!osc2Enabled)
-                                Text(String(format: "%.2f", osc2FramePosition)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
+                                Slider(value: $osc2FramePosition, in: 0.0...max(0.001, frameMax))
+                                    .disabled(!osc2Enabled || frameMax <= 0)
+                                Text(String(format: "%.2f / %.0f", osc2FramePosition, frameMax)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
                             }
                             .onChange(of: osc2FramePosition) { _, v in engine.setOsc2FramePosition(v) }
                         }
