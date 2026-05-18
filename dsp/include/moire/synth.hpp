@@ -55,20 +55,23 @@ class Synth {
     Pitch = 1,
     Cutoff = 2,
     Volume = 3,
-    FramePosition = 4
+    FramePosition = 4,
+    Pan = 5
   };
 
   // LFO (main thread)
   void setLfoRate(double hz) noexcept;
   void setLfoWaveform(int waveform) noexcept;  // 0=Sine, 1=Triangle, 2=Square, 3=Saw
   void setLfoDepth(double depth) noexcept;     // clamp [0, 1]
-  void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition
+  void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition, 5=Pan
 
   // Unison (main thread)。count は [1, kMaxUnison] にクランプ。cents は [0, 100] にクランプ。
   void setUnisonCount(int count) noexcept;
   void setUnisonDetuneCents(double cents) noexcept;
+  void setUnisonSpread(double spread) noexcept;  // clamp [0, 1]
   int unisonCount() const noexcept;
   double unisonDetuneCents() const noexcept;
+  double unisonSpread() const noexcept;
 
   void noteOn(int midi, int velocity) noexcept;
   void noteOff(int midi) noexcept;
@@ -76,7 +79,7 @@ class Synth {
 
   std::size_t activeVoiceCount() const noexcept;
 
-  void renderFrames(std::uint32_t frameCount, float* out) noexcept;
+  void renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept;
 
  private:
   struct VoiceSlot {
@@ -89,6 +92,9 @@ class Synth {
     std::uint64_t start_tick = 0;
     std::uint32_t cluster_id = 0;  // 0 = no cluster (default / legacy mono path)
     float cluster_gain = 1.0f;     // 1/sqrt(N) を precompute。M5d 前は常に 1.0。
+    float pan_position = 0.0f;
+    float pan_l = 0.7071068f;
+    float pan_r = 0.7071068f;
   };
 
   VoiceSlot& allocateVoice() noexcept;
@@ -109,6 +115,7 @@ class Synth {
   std::uint32_t next_cluster_id_ = 1;
   std::atomic<int> unison_count_{1};
   std::atomic<double> unison_detune_cents_{0.0};
+  std::atomic<double> unison_spread_{0.0};
   std::atomic<double> base_filter_cutoff_hz_{20000.0};
   std::atomic<double> filter_env_depth_{0.0};
   LFO lfo_;

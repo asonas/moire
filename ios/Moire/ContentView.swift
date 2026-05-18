@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var release: Double = 0.2
     @State private var unisonCount: Int = 1
     @State private var unisonDetune: Double = 0.0
+    @State private var unisonSpread: Double = 0.0
     @State private var filterCutoff: Double = 20000.0
     @State private var filterResonance: Double = 0.707
     @State private var filterType: Int = 0
@@ -187,6 +188,16 @@ struct ContentView: View {
                         .onChange(of: unisonDetune) { _, newValue in
                             engine.setUnisonDetuneCents(newValue)
                         }
+                        HStack {
+                            Text("Spread")
+                                .font(.caption.monospaced())
+                                .frame(width: 50, alignment: .leading)
+                            Slider(value: $unisonSpread, in: 0.0...1.0)
+                            Text(String(format: "%.2f", unisonSpread))
+                                .font(.caption.monospaced())
+                                .frame(width: 70, alignment: .trailing)
+                        }
+                        .onChange(of: unisonSpread) { _, v in engine.setUnisonSpread(v) }
                     }
                 }
 
@@ -385,6 +396,7 @@ struct ContentView: View {
                 Text("Cutoff").tag(2)
                 Text("Volume").tag(3)
                 Text("Frame").tag(4)
+                Text("Pan").tag(5)
             }
             .pickerStyle(.segmented)
             .onChange(of: lfoDestination) { _, v in engine.setLfoDestination(v) }

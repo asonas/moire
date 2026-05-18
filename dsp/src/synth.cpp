@@ -12,6 +12,13 @@ double midi_to_hz(int midi) noexcept {
   return 440.0 * std::pow(2.0, (static_cast<double>(midi) - 69.0) / 12.0);
 }
 
+inline void compute_pan_gains(float pan_position, float& out_l, float& out_r) noexcept {
+  constexpr float kPiOver4 = 0.7853981633974483f;
+  const float theta = (pan_position + 1.0f) * kPiOver4;
+  out_l = std::cos(theta);
+  out_r = std::sin(theta);
+}
+
 }  // namespace
 
 Synth::Synth() {
@@ -111,6 +118,7 @@ void Synth::setLfoDestination(int dest) noexcept {
   else if (dest == 2) d = LfoDestination::Cutoff;
   else if (dest == 3) d = LfoDestination::Volume;
   else if (dest == 4) d = LfoDestination::FramePosition;
+  else if (dest == 5) d = LfoDestination::Pan;
   lfo_destination_.store(d, std::memory_order_relaxed);
 }
 
@@ -147,6 +155,14 @@ double Synth::unisonDetuneCents() const noexcept {
   return unison_detune_cents_.load(std::memory_order_relaxed);
 }
 
+void Synth::setUnisonSpread(double spread) noexcept {
+  unison_spread_.store(std::clamp(spread, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+double Synth::unisonSpread() const noexcept {
+  return unison_spread_.load(std::memory_order_relaxed);
+}
+
 Synth::VoiceSlot& Synth::allocateVoice() noexcept {
   // Priority 1: 完全に idle な voice (active=false かつ midi_note=-1)
   for (auto& slot : voices_) {
@@ -176,6 +192,7 @@ void Synth::noteOn(int midi, int velocity) noexcept {
 
   const int n = unison_count_.load(std::memory_order_relaxed);
   const double detune_cents = unison_detune_cents_.load(std::memory_order_relaxed);
+  const double spread = unison_spread_.load(std::memory_order_relaxed);
 
   bool retriggered = false;
   forEachActiveByNote(midi, [&](VoiceSlot& slot) {
@@ -192,8 +209,11 @@ void Synth::noteOn(int midi, int velocity) noexcept {
 
   for (int i = 0; i < n; ++i) {
     double cents_offset = 0.0;
+    double pan_offset = 0.0;
     if (n > 1) {
-      cents_offset = detune_cents * (2.0 * static_cast<double>(i) / static_cast<double>(n - 1) - 1.0);
+      const double normalized = (2.0 * static_cast<double>(i) / static_cast<double>(n - 1) - 1.0);
+      cents_offset = detune_cents * normalized;
+      pan_offset = spread * normalized;
     }
     const double hz = base_hz * std::pow(2.0, cents_offset / 1200.0);
 
@@ -204,6 +224,8 @@ void Synth::noteOn(int midi, int velocity) noexcept {
     slot.start_tick = ++tick_counter_;
     slot.cluster_id = cluster_id;
     slot.cluster_gain = cluster_gain;
+    slot.pan_position = static_cast<float>(pan_offset);
+    compute_pan_gains(slot.pan_position, slot.pan_l, slot.pan_r);
     slot.voice.setFrequency(hz);
     slot.envelope.noteOn();
     slot.filter_env.noteOn();
@@ -237,7 +259,8 @@ std::size_t Synth::activeVoiceCount() const noexcept {
   return n;
 }
 
-void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
+
+void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept {
   const double base_cutoff = base_filter_cutoff_hz_.load(std::memory_order_relaxed);
   const double filter_env_depth_val = filter_env_depth_.load(std::memory_order_relaxed);
   const double lfo_depth = lfo_depth_.load(std::memory_order_relaxed);
@@ -254,6 +277,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
     double frame_pos_offset = 0.0;
     double cutoff_lfo_octaves = 0.0;
     float vol_factor = 1.0f;
+    float pan_shift = 0.0f;
 
     switch (lfo_dest) {
       case LfoDestination::Pitch:
@@ -268,11 +292,15 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
       case LfoDestination::FramePosition:
         frame_pos_offset = lfo_mod * num_frames_d;
         break;
+      case LfoDestination::Pan:
+        pan_shift = static_cast<float>(lfo_mod);
+        break;
       case LfoDestination::None:
         break;
     }
 
-    float sum = 0.0f;
+    float sum_l = 0.0f;
+    float sum_r = 0.0f;
     for (auto& slot : voices_) {
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
@@ -284,13 +312,22 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
           filter_env_depth_val * static_cast<double>(filter_env_level) * kOctaveRange
           + cutoff_lfo_octaves;
       const double modulated_cutoff = base_cutoff * std::pow(2.0, total_cutoff_octaves);
-      sum += slot.filter.process(raw, modulated_cutoff);
+      const float filtered = slot.filter.process(raw, modulated_cutoff);
+      float effective_pan_l = slot.pan_l;
+      float effective_pan_r = slot.pan_r;
+      if (lfo_dest == LfoDestination::Pan) {
+        const float effective_pan_position = std::clamp(slot.pan_position + pan_shift, -1.0f, 1.0f);
+        compute_pan_gains(effective_pan_position, effective_pan_l, effective_pan_r);
+      }
+      sum_l += filtered * effective_pan_l;
+      sum_r += filtered * effective_pan_r;
 
       if (slot.envelope.isIdle()) {
         slot.active.store(false, std::memory_order_release);
       }
     }
-    out[i] = soft_clip(sum);
+    outL[i] = soft_clip(sum_l);
+    outR[i] = soft_clip(sum_r);
   }
 }
 
