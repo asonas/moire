@@ -1,26 +1,34 @@
 import CoreMIDI
 import Foundation
+import Observation
 
 /// CoreMIDI クライアント + 入力ポートを所有し、検出された全ソースを購読する。
 /// ノートメッセージを `onNoteOn` / `onNoteOff` クロージャ経由で MainActor に流す。
 /// CoreMIDI のコールバックは MIDI thread 上で発火するため、クロージャ呼び出しは
 /// `Task { @MainActor in ... }` を介して MainActor に渡す。
+///
+/// ホットプラグ対応: `MIDIClientCreateWithBlock` の notify block で
+/// `msgObjectAdded` / `msgObjectRemoved` を捕捉し、デバイスが接続/切断されるたびに
+/// `MIDIPortConnectSource` / `MIDIPortDisconnectSource` を動的に呼ぶ。
 @MainActor
+@Observable
 final class MIDIInputManager {
-    private var client: MIDIClientRef = 0
-    private var inputPort: MIDIPortRef = 0
-    private var connectedSources: [MIDIEndpointRef] = []
+    @ObservationIgnored private var client: MIDIClientRef = 0
+    @ObservationIgnored private var inputPort: MIDIPortRef = 0
+    @ObservationIgnored private var connectedSources: [MIDIEndpointRef: String] = [:]
 
-    var onNoteOn: ((UInt8, UInt8) -> Void)?
-    var onNoteOff: ((UInt8) -> Void)?
+    @ObservationIgnored var onNoteOn: ((UInt8, UInt8) -> Void)?
+    @ObservationIgnored var onNoteOff: ((UInt8) -> Void)?
 
-    private(set) var sourceCount: Int = 0
+    private(set) var sourceNames: [String] = []
     private(set) var lastError: String?
+
+    var sourceCount: Int { sourceNames.count }
 
     func start() {
         let clientName = "Moire MIDI Client" as CFString
-        var status = MIDIClientCreateWithBlock(clientName, &client) { [weak self] _ in
-            _ = self
+        var status = MIDIClientCreateWithBlock(clientName, &client) { [weak self] notificationPtr in
+            self?.handleNotification(notificationPtr)
         }
         guard status == noErr else {
             lastError = "MIDIClientCreate failed (\(status))"
@@ -37,21 +45,17 @@ final class MIDIInputManager {
         }
 
         let count = MIDIGetNumberOfSources()
-        sourceCount = count
         for i in 0..<count {
-            let source = MIDIGetSource(i)
-            let connectStatus = MIDIPortConnectSource(inputPort, source, nil)
-            if connectStatus == noErr {
-                connectedSources.append(source)
-            }
+            connectSource(MIDIGetSource(i))
         }
     }
 
     func stop() {
-        for source in connectedSources {
+        for (source, _) in connectedSources {
             MIDIPortDisconnectSource(inputPort, source)
         }
         connectedSources.removeAll()
+        sourceNames.removeAll()
         if inputPort != 0 {
             MIDIPortDispose(inputPort)
             inputPort = 0
@@ -60,7 +64,69 @@ final class MIDIInputManager {
             MIDIClientDispose(client)
             client = 0
         }
-        sourceCount = 0
+    }
+
+    private func connectSource(_ source: MIDIEndpointRef) {
+        guard source != 0, connectedSources[source] == nil else { return }
+        let status = MIDIPortConnectSource(inputPort, source, nil)
+        guard status == noErr else {
+            lastError = "MIDIPortConnectSource failed (\(status))"
+            return
+        }
+        let name = Self.endpointName(source)
+        connectedSources[source] = name
+        refreshSourceNames()
+    }
+
+    private func disconnectSource(_ source: MIDIEndpointRef) {
+        guard connectedSources[source] != nil else { return }
+        MIDIPortDisconnectSource(inputPort, source)
+        connectedSources.removeValue(forKey: source)
+        refreshSourceNames()
+    }
+
+    private func refreshSourceNames() {
+        sourceNames = connectedSources.values.sorted()
+    }
+
+    private static func endpointName(_ endpoint: MIDIEndpointRef) -> String {
+        var nameRef: Unmanaged<CFString>?
+        let status = MIDIObjectGetStringProperty(endpoint, kMIDIPropertyDisplayName, &nameRef)
+        if status == noErr, let cf = nameRef?.takeRetainedValue() {
+            let s = cf as String
+            if !s.isEmpty { return s }
+        }
+        // フォールバック: kMIDIPropertyName
+        var fallbackRef: Unmanaged<CFString>?
+        let fallback = MIDIObjectGetStringProperty(endpoint, kMIDIPropertyName, &fallbackRef)
+        if fallback == noErr, let cf = fallbackRef?.takeRetainedValue() {
+            return cf as String
+        }
+        return "Unknown"
+    }
+
+    nonisolated private func handleNotification(_ notificationPtr: UnsafePointer<MIDINotification>) {
+        let messageID = notificationPtr.pointee.messageID
+        switch messageID {
+        case .msgObjectAdded, .msgObjectRemoved:
+            let info = notificationPtr.withMemoryRebound(
+                to: MIDIObjectAddRemoveNotification.self,
+                capacity: 1
+            ) { $0.pointee }
+            guard info.childType == .source else { return }
+            let endpoint = info.child
+            let isAdded = messageID == .msgObjectAdded
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if isAdded {
+                    self.connectSource(endpoint)
+                } else {
+                    self.disconnectSource(endpoint)
+                }
+            }
+        default:
+            break
+        }
     }
 
     nonisolated private func parsePacketList(_ packetList: UnsafePointer<MIDIPacketList>) {

@@ -55,9 +55,17 @@ struct ContentView: View {
                 .bold()
 
             VStack(spacing: 4) {
-                Text("MIDI sources: \(midiManager.sourceCount)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if midiManager.sourceNames.isEmpty {
+                    Text("MIDI sources: 0 (no devices)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("MIDI sources (\(midiManager.sourceCount)): \(midiManager.sourceNames.joined(separator: ", "))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                }
                 Text(lastEvent)
                     .font(.system(size: 18, weight: .medium, design: .monospaced))
             }
