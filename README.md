@@ -67,3 +67,4 @@ SourceKit-LSP に Xcode のビルド設定を渡したい場合は、`mise run i
 - [x] M5b: ポリフォニー (8 voice voice manager、oldest-first voice stealing) (`docs/superpowers/plans/2026-05-17-moire-m5b-polyphony.md`)
 - [x] M5c: ADSR エンベロープ (linear 4 stage、note-off click 除去) (`docs/superpowers/plans/2026-05-17-moire-m5c-adsr.md`)
 - [x] M5d: ユニゾン (per-note voice cluster + detune、24 voice、tanh ソフトクリッパー) (`docs/superpowers/plans/2026-05-18-moire-m5d-unison.md`)
+- [x] M5e: per-voice Filter (TPT SVF、LPF / HPF / BPF) (`docs/superpowers/plans/2026-05-18-moire-m5e-filter.md`)

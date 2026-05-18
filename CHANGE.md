@@ -2,6 +2,24 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M5e: per-voice Filter (TPT SVF、LPF / HPF / BPF)
+
+- 2026-05-18 merged from `feature/m5e-filter`
+- 計画: [docs/superpowers/plans/2026-05-18-moire-m5e-filter.md](docs/superpowers/plans/2026-05-18-moire-m5e-filter.md)
+
+変更点:
+
+- 新規 `moire::Filter` クラス (Zavalishin TPT/ZDF state-variable filter) を `dsp/include/moire/filter.hpp` + `dsp/src/filter.cpp` に追加。1 つの計算から LPF / HPF / BPF を取り出す
+- パラメータは `std::atomic<double>` (cutoff / resonance) と `std::atomic<Type>` で main thread から書き、RT thread の `process()` が毎サンプル load (relaxed)。状態 `ic1eq` / `ic2eq` は RT thread 専有
+- Cutoff [20 Hz, 20 kHz]、Resonance [0.5, 20] でクランプ。`std::tan(π * cutoff / sr)` で warp 係数 g を算出
+- `Synth::VoiceSlot` に `Filter filter` を追加し、`renderFrames` 内で各 voice の `voice * env * cluster_gain` を `filter.process(...)` に通す。soft_clip は filter 後に適用
+- `Synth` に `setFilterCutoff` / `setFilterResonance` / `setFilterType` setter を追加 (全 voice にブロードキャスト)、サンプルレート伝搬も Filter まで拡張
+- `noteOn` で新規クラスタを割り当てる時に `slot.filter.reset()` を呼び、前の音の filter state を引きずらないようにする (retrigger 時は連続性のため reset しない)
+- iOS: `MoireDSPKernel` に `setFilterCutoff` / `setFilterResonance` / `setFilterType` を追加、AudioEngine に Swift ラッパー、ContentView に Filter GroupBox (Type: Segmented LPF/HPF/BPF、Cutoff: 対数スケール 20 Hz〜20 kHz、Resonance: 0.5〜20) を追加
+- DSP テスト 63 → 69 件 (+6: Filter defaults / clamp / LPF / HPF / BPF / 極値で finite + Synth 統合テスト)
+- iOS ビルド成功、warning なし
+- Envelope → cutoff のモジュレーションルーティングは M5f 以降に持ち越し
+
 ## M5d: ユニゾン (per-note voice cluster + detune、24 voice、tanh ソフトクリッパー)
 
 - 2026-05-18 merged from `feature/m5d-unison`
