@@ -71,3 +71,4 @@ SourceKit-LSP に Xcode のビルド設定を渡したい場合は、`mise run i
 - [x] M5f: Filter envelope (±4 octave cutoff モジュレーション + 2 列 UI レイアウト) (`docs/superpowers/plans/2026-05-18-moire-m5f-filter-envelope.md`)
 - [x] M5g: LFO (1 本、Sine / Triangle / Square / Saw、Pitch / Cutoff / Volume / FramePosition モジュレーション) (`docs/superpowers/plans/2026-05-18-moire-m5g-lfo.md`)
 - [x] M5h: Stereo + Pan (equal-power、Unison Spread、LFO Pan destination) (`docs/superpowers/plans/2026-05-18-moire-m5h-stereo.md`)
+- [x] M5i: 複数オシレーター (2 osc + per-osc detune / frame / level、osc2 enable) (`docs/superpowers/plans/2026-05-18-moire-m5i-multi-osc.md`)

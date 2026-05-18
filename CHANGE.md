@@ -2,6 +2,27 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M5i: 複数オシレーター (2 osc + per-osc detune / frame / level、osc2 enable)
+
+- 2026-05-18 merged from `feature/m5i-multi-osc`
+- 計画: [docs/superpowers/plans/2026-05-18-moire-m5i-multi-osc.md](docs/superpowers/plans/2026-05-18-moire-m5i-multi-osc.md)
+
+変更点:
+
+- `VoiceSlot` に `WavetableVoice voice2` を追加し、各 voice が Osc 1 / Osc 2 の 2 つを保持する構造に変更。両 osc は同じ `WavetableStore` を共有
+- `VoiceSlot` に `base_freq_hz` フィールドを追加し、cluster detune 適用後の base 周波数を保持
+- `Synth` に per-osc atomic を 5 つ追加 (`osc1_detune_semitones_`, `osc2_detune_semitones_`, `osc1_level_`, `osc2_level_`, `osc2_enabled_`) + setter / getter
+- `noteOn` で voice1 / voice2 の両方に同じ base 周波数を `setFrequency`。osc 別 detune は `renderFrames` の per-sample pitch_factor として適用される
+- `renderFrames` で Osc 1 と Osc 2 を独立に `processSample` し、`mixed = voice1 * osc1_level + (osc2_enabled ? voice2 * osc2_level : 0)` で合成。LFO frame_pos 変調は両 osc に同じ offset を適用、LFO pitch 変調も両 osc に同じ factor を適用
+- `osc2_enabled=false` のとき `voice2.processSample` は呼ばれず、CPU コストが削減される
+- 既存の `Synth::setFramePosition` を `setOsc1FramePosition` / `setOsc2FramePosition` の 2 つに分割
+- iOS: `MoireDSPKernel` の `setFramePosition` API を削除し、`setOsc1FramePosition` / `setOsc2FramePosition` + multi-osc 5 setter を追加。AudioEngine に対応する Swift ラッパー + init defaults を追加
+- iOS UI: ContentView の単独 Frame Position スライダーを削除し、Oscillators GroupBox を新設。Osc 1 セクション (Detune ±24 semi / Level / Frame) + Osc 2 セクション (Toggle + 上記 3 種、disabled 時は input がグレーアウト)
+- LazyVGrid を 3 行 × 2 列 (ADSR / Filter、Unison / Filter Env、LFO / Oscillators) の対称レイアウトに整理
+- DSP テスト 89 → 92 件 (+3: multi-osc clamp / osc2 enabled で 2 周波数同時 / osc2 disabled で単音)
+- iOS ビルド成功、warning なし
+- Per-osc wavetable (異なる波形ファイル) は次マイルストーン以降に持ち越し
+
 ## M5h: Stereo + Pan (equal-power、Unison Spread、LFO Pan destination)
 
 - 2026-05-18 merged from `feature/m5h-stereo`
