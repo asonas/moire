@@ -28,7 +28,6 @@ struct ContentView: View {
     @State private var lfoDestination: Int = 0
     @State private var baseOctave: Int = 4
     @State private var heldKeys: [Character: UInt8] = [:]
-    @FocusState private var qwertyFocused: Bool
 
     private let pianoNotes: [(label: String, midi: UInt8)] = [
         ("C4", 60), ("D4", 62), ("E4", 64), ("F4", 65),
@@ -204,9 +203,9 @@ struct ContentView: View {
                 Text("Hardware keyboard: a s d f g h j k = white / w e t y u = black / z x = octave -+")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                Text("Base octave: C\(baseOctave)  (tap here to capture keys)")
+                Text("Base octave: C\(baseOctave)")
                     .font(.caption.monospaced())
-                    .foregroundStyle(qwertyFocused ? Color.accentColor : .secondary)
+                    .foregroundStyle(.secondary)
             }
             .padding(.horizontal)
 
@@ -243,12 +242,14 @@ struct ContentView: View {
             }
         }
         .padding()
-        .focusable()
-        .focused($qwertyFocused)
-        .focusEffectDisabled()
-        .onKeyPress(phases: [.down, .up]) { press in
-            handleQwertyPress(press)
-        }
+        .background(
+            HardwareKeyboardCapture(
+                onKeyDown: { handleKeyDown($0) },
+                onKeyUp: { handleKeyUp($0) }
+            )
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+        )
         .onAppear {
             do {
                 try engine.start()
@@ -265,7 +266,6 @@ struct ContentView: View {
             }
             midiManager.start()
             applyWavetable(selectedWavetable)
-            qwertyFocused = true
         }
         .onDisappear {
             midiManager.stop()
@@ -274,42 +274,36 @@ struct ContentView: View {
         }
     }
 
-    private func handleQwertyPress(_ press: KeyPress) -> KeyPress.Result {
-        guard let raw = press.characters.lowercased().first else { return .ignored }
+    private func handleKeyDown(_ characters: String) {
+        guard let raw = characters.lowercased().first else { return }
 
-        switch press.phase {
-        case .down:
-            if raw == "z" {
-                releaseAllHeldKeys()
-                baseOctave = max(-1, baseOctave - 1)
-                lastEvent = "Octave: C\(baseOctave)"
-                return .handled
-            }
-            if raw == "x" {
-                releaseAllHeldKeys()
-                baseOctave = min(9, baseOctave + 1)
-                lastEvent = "Octave: C\(baseOctave)"
-                return .handled
-            }
-            guard heldKeys[raw] == nil,
-                  let midi = QwertyKeyboardMap.midiNote(forKey: raw, baseOctave: baseOctave)
-            else {
-                return .ignored
-            }
-            heldKeys[raw] = midi
-            engine.noteOn(midi: midi, velocity: 100)
-            lastEvent = "KEY ON  \(raw) → \(midi)"
-            return .handled
-
-        case .up:
-            guard let midi = heldKeys.removeValue(forKey: raw) else { return .ignored }
-            engine.noteOff(midi: midi)
-            lastEvent = "KEY OFF \(raw) → \(midi)"
-            return .handled
-
-        default:
-            return .ignored
+        if raw == "z" {
+            releaseAllHeldKeys()
+            baseOctave = max(-1, baseOctave - 1)
+            lastEvent = "Octave: C\(baseOctave)"
+            return
         }
+        if raw == "x" {
+            releaseAllHeldKeys()
+            baseOctave = min(9, baseOctave + 1)
+            lastEvent = "Octave: C\(baseOctave)"
+            return
+        }
+        guard heldKeys[raw] == nil,
+              let midi = QwertyKeyboardMap.midiNote(forKey: raw, baseOctave: baseOctave)
+        else {
+            return
+        }
+        heldKeys[raw] = midi
+        engine.noteOn(midi: midi, velocity: 100)
+        lastEvent = "KEY ON  \(raw) → \(midi)"
+    }
+
+    private func handleKeyUp(_ characters: String) {
+        guard let raw = characters.lowercased().first else { return }
+        guard let midi = heldKeys.removeValue(forKey: raw) else { return }
+        engine.noteOff(midi: midi)
+        lastEvent = "KEY OFF \(raw) → \(midi)"
     }
 
     private func releaseAllHeldKeys() {
