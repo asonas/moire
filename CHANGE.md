@@ -2,6 +2,21 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## MIDI ホットプラグ + ソース名表示 (USB-C MIDI 接続体験の改善)
+
+- 2026-05-18 merged from `feature/midi-hotplug`
+
+変更点:
+
+- `MIDIInputManager` を `@Observable` 化し、`sourceNames: [String]` を SwiftUI が追跡できる形で公開。`sourceCount` は `sourceNames.count` の computed property に変更
+- `MIDIClientCreateWithBlock` の notify block を実装し、`msgObjectAdded` / `msgObjectRemoved` を捕捉。Source 種別のみフィルタして MainActor に dispatch し、動的に `MIDIPortConnectSource` / `MIDIPortDisconnectSource` を呼ぶ。これによりアプリ起動後に OXI One 等の USB MIDI デバイスを抜き差ししても再起動なしで自動再接続される
+- `connectedSources` を `[MIDIEndpointRef]` から `[MIDIEndpointRef: String]` に変更。エンドポイント毎に表示名 (`kMIDIPropertyDisplayName` 優先、フォールバックで `kMIDIPropertyName`) を保持し、UI から接続中デバイス名が一覧可能に
+- `connectSource(_:)` / `disconnectSource(_:)` を private helper として抽出。初回列挙とホットプラグの両経路から共通利用
+- ContentView の "MIDI sources: N" 表示を、デバイス名をカンマ区切りで列挙する形に変更。0 件のときは "(no devices)" 表示で接続状態が一目で分かる
+- 単体テスト追加はなし (CoreMIDI はモック困難なため、実機接続での挙動確認に倣う方針)
+- iOS ビルド成功、warning なし
+- 既知の事項: 既存の `MoireDSPKernelTests` 5 件は M5h で stereo API に切り替えた際の更新漏れで失敗するが、本ブランチでは触らず据え置き
+
 ## M5i: 複数オシレーター (2 osc + per-osc detune / frame / level、osc2 enable)
 
 - 2026-05-18 merged from `feature/m5i-multi-osc`
