@@ -118,6 +118,7 @@ void Synth::setLfoDestination(int dest) noexcept {
   else if (dest == 2) d = LfoDestination::Cutoff;
   else if (dest == 3) d = LfoDestination::Volume;
   else if (dest == 4) d = LfoDestination::FramePosition;
+  else if (dest == 5) d = LfoDestination::Pan;
   lfo_destination_.store(d, std::memory_order_relaxed);
 }
 
@@ -276,6 +277,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     double frame_pos_offset = 0.0;
     double cutoff_lfo_octaves = 0.0;
     float vol_factor = 1.0f;
+    float pan_shift = 0.0f;
 
     switch (lfo_dest) {
       case LfoDestination::Pitch:
@@ -289,6 +291,9 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
         break;
       case LfoDestination::FramePosition:
         frame_pos_offset = lfo_mod * num_frames_d;
+        break;
+      case LfoDestination::Pan:
+        pan_shift = static_cast<float>(lfo_mod);
         break;
       case LfoDestination::None:
         break;
@@ -308,8 +313,14 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
           + cutoff_lfo_octaves;
       const double modulated_cutoff = base_cutoff * std::pow(2.0, total_cutoff_octaves);
       const float filtered = slot.filter.process(raw, modulated_cutoff);
-      sum_l += filtered * slot.pan_l;
-      sum_r += filtered * slot.pan_r;
+      float effective_pan_l = slot.pan_l;
+      float effective_pan_r = slot.pan_r;
+      if (lfo_dest == LfoDestination::Pan) {
+        const float effective_pan_position = std::clamp(slot.pan_position + pan_shift, -1.0f, 1.0f);
+        compute_pan_gains(effective_pan_position, effective_pan_l, effective_pan_r);
+      }
+      sum_l += filtered * effective_pan_l;
+      sum_r += filtered * effective_pan_r;
 
       if (slot.envelope.isIdle()) {
         slot.active.store(false, std::memory_order_release);

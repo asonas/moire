@@ -717,6 +717,32 @@ TEST_CASE("Unison cluster with spread=1 distributes pan from -1 to +1") {
   CHECK(diff_spread > diff_mono * 10.0);
 }
 
+TEST_CASE("LFO Pan destination shifts L/R balance over time") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  synth.setLfoRate(2.0);
+  synth.setLfoWaveform(0);  // Sine
+  synth.setLfoDepth(1.0);
+  synth.setLfoDestination(5);  // Pan
+
+  std::vector<float> outL(24000), outR(24000);
+  synth.renderFrames(24000, outL.data(), outR.data());
+
+  // L と R が時間的に異なる位相で動く: 差の二乗和が無視できない大きさ
+  double diff_sq = 0.0;
+  for (std::size_t i = 0; i < outL.size(); ++i) {
+    const double d = static_cast<double>(outL[i] - outR[i]);
+    diff_sq += d * d;
+  }
+  CHECK(diff_sq > 0.1);
+}
+
 TEST_CASE("Voice with default pan_position 0 sends equal signal to both channels") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);

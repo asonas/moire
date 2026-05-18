@@ -55,14 +55,15 @@ class Synth {
     Pitch = 1,
     Cutoff = 2,
     Volume = 3,
-    FramePosition = 4
+    FramePosition = 4,
+    Pan = 5
   };
 
   // LFO (main thread)
   void setLfoRate(double hz) noexcept;
   void setLfoWaveform(int waveform) noexcept;  // 0=Sine, 1=Triangle, 2=Square, 3=Saw
   void setLfoDepth(double depth) noexcept;     // clamp [0, 1]
-  void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition
+  void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition, 5=Pan
 
   // Unison (main thread)。count は [1, kMaxUnison] にクランプ。cents は [0, 100] にクランプ。
   void setUnisonCount(int count) noexcept;
