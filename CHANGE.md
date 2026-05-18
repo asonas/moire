@@ -2,6 +2,19 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## QWERTY キーボード入力 (Magic Keyboard / 外部キーボードからの演奏)
+
+- 2026-05-18 committed to `main` (e065081)
+
+変更点:
+
+- 新規 `QwertyKeyboardMap` (Swift) — Ableton Live / GarageBand 互換のキー配列 (`a s d f g h j k` = C 〜 C オクターブ上 / `w e t y u` = 黒鍵) を半音オフセットで持ち、`baseOctave` 引数で MIDI ノート番号に変換する純粋関数
+- `ContentView` に SwiftUI `.onKeyPress(phases: [.down, .up])` ハンドラを追加。iOS 17+ の API で外部キーボードの押下/離しイベントを捕捉
+- `z` / `x` でベースオクターブをダウン/アップ (範囲 C-1 〜 C9、DAW 標準)。オクターブ変更時は held key を全て noteOff してハングノートを防止
+- `heldKeys: [Character: UInt8]` で押下中キーごとに発音した MIDI を記録し、キーリピートによる再トリガを抑止 + リリース時に正しい音が止まるよう保証
+- UI 下部にキー配列ヒントと現在の base octave を表示。フォーカス時はアクセントカラー化
+- `MoireTests/QwertyKeyboardMapTests.swift` (+8 件) — 白鍵/黒鍵マッピング、大文字小文字、範囲外、オクターブシフトの単体テスト
+
 ## M5g: LFO (1 本、Sine / Triangle / Square / Saw、Pitch / Cutoff / Volume / FramePosition モジュレーション)
 
 - 2026-05-18 merged from `feature/m5g-lfo`
