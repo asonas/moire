@@ -658,6 +658,65 @@ TEST_CASE("LFO modulates volume when destination is Volume") {
   CHECK(peak > valley * 2.0f);
 }
 
+TEST_CASE("Synth clamps unison spread setter") {
+  moire::Synth synth;
+  synth.setUnisonSpread(-1.0);
+  CHECK(synth.unisonSpread() == doctest::Approx(0.0));
+  synth.setUnisonSpread(2.0);
+  CHECK(synth.unisonSpread() == doctest::Approx(1.0));
+}
+
+TEST_CASE("Unison cluster with spread=1 distributes pan from -1 to +1") {
+  // n=3, spread=1: voices at pan=-1, 0, +1.
+  // With small detune, voices diverge in phase over time, so the asymmetric
+  // weighting (outer voices are fully hard-panned, centre is centre) causes
+  // the accumulated absolute difference between L and R to be non-trivial
+  // after enough samples.
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  synth.setUnisonCount(3);
+  synth.setUnisonDetuneCents(10.0);
+  synth.setUnisonSpread(1.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  // Compare with spread=0 (all voices at centre pan) — with detune the
+  // individual voices diverge regardless, but panning should create an
+  // additional L/R imbalance that doesn't exist at spread=0.
+  std::vector<float> outL_spread(4800), outR_spread(4800);
+  synth.renderFrames(4800, outL_spread.data(), outR_spread.data());
+
+  double diff_spread = 0.0;
+  for (std::size_t i = 0; i < outL_spread.size(); ++i) {
+    diff_spread += std::abs(outL_spread[i] - outR_spread[i]);
+  }
+
+  // Reset and measure with spread=0
+  moire::Synth synth2;
+  synth2.setSampleRate(48000.0);
+  synth2.setAttack(0.0001);
+  synth2.setRelease(1.0);
+  synth2.setUnisonCount(3);
+  synth2.setUnisonDetuneCents(10.0);
+  synth2.setUnisonSpread(0.0);
+  synth2.loadWavetable(sine, 1);
+  synth2.noteOn(69, 100);
+
+  std::vector<float> outL_mono(4800), outR_mono(4800);
+  synth2.renderFrames(4800, outL_mono.data(), outR_mono.data());
+
+  double diff_mono = 0.0;
+  for (std::size_t i = 0; i < outL_mono.size(); ++i) {
+    diff_mono += std::abs(outL_mono[i] - outR_mono[i]);
+  }
+
+  // spread=0 should produce near-identical L/R; spread=1 should produce more difference
+  CHECK(diff_spread > diff_mono * 10.0);
+}
+
 TEST_CASE("Voice with default pan_position 0 sends equal signal to both channels") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
