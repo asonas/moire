@@ -239,18 +239,51 @@ std::size_t Synth::activeVoiceCount() const noexcept {
 
 void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
   const double base_cutoff = base_filter_cutoff_hz_.load(std::memory_order_relaxed);
-  const double depth = filter_env_depth_.load(std::memory_order_relaxed);
+  const double filter_env_depth_val = filter_env_depth_.load(std::memory_order_relaxed);
+  const double lfo_depth = lfo_depth_.load(std::memory_order_relaxed);
+  const LfoDestination lfo_dest = lfo_destination_.load(std::memory_order_relaxed);
   constexpr double kOctaveRange = 4.0;
+  constexpr double kPitchSemitoneRange = 12.0;
+  const double num_frames_d = static_cast<double>(store_.numFrames());
 
   for (std::uint32_t i = 0; i < frameCount; ++i) {
+    const float lfo_value = lfo_.tick();
+    const double lfo_mod = static_cast<double>(lfo_value) * lfo_depth;
+
+    double pitch_factor = 1.0;
+    double frame_pos_offset = 0.0;
+    double cutoff_lfo_octaves = 0.0;
+    float vol_factor = 1.0f;
+
+    switch (lfo_dest) {
+      case LfoDestination::Pitch:
+        pitch_factor = std::pow(2.0, lfo_mod * kPitchSemitoneRange / 12.0);
+        break;
+      case LfoDestination::Cutoff:
+        cutoff_lfo_octaves = lfo_mod * kOctaveRange;
+        break;
+      case LfoDestination::Volume:
+        vol_factor = static_cast<float>(1.0 + lfo_mod * 0.5);
+        break;
+      case LfoDestination::FramePosition:
+        frame_pos_offset = lfo_mod * num_frames_d;
+        break;
+      case LfoDestination::None:
+        break;
+    }
+
     float sum = 0.0f;
     for (auto& slot : voices_) {
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
       const float filter_env_level = slot.filter_env.tick();
-      const float raw = slot.voice.processSample(store_) * env_level * slot.cluster_gain;
+      const float raw = slot.voice.processSample(store_, pitch_factor, frame_pos_offset)
+                        * env_level * slot.cluster_gain * vol_factor;
 
-      const double modulated_cutoff = base_cutoff * std::pow(2.0, depth * filter_env_level * kOctaveRange);
+      const double total_cutoff_octaves =
+          filter_env_depth_val * static_cast<double>(filter_env_level) * kOctaveRange
+          + cutoff_lfo_octaves;
+      const double modulated_cutoff = base_cutoff * std::pow(2.0, total_cutoff_octaves);
       sum += slot.filter.process(raw, modulated_cutoff);
 
       if (slot.envelope.isIdle()) {

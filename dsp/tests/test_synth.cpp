@@ -593,3 +593,30 @@ TEST_CASE("Synth clamps unison count and detune setters") {
   synth.setUnisonDetuneCents(1000.0);
   CHECK(synth.unisonDetuneCents() == doctest::Approx(100.0));
 }
+
+TEST_CASE("LFO modulates volume when destination is Volume") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  synth.setLfoRate(20.0);
+  synth.setLfoWaveform(0);  // Sine
+  synth.setLfoDepth(1.0);
+  synth.setLfoDestination(3);  // Volume
+
+  std::vector<float> out(4800);
+  synth.renderFrames(4800, out.data());
+
+  float peak = 0.0f;
+  float valley = 1e9f;
+  for (std::size_t i = 100; i < out.size() - 100; ++i) {
+    const float abs_s = std::abs(out[i]);
+    peak = std::max(peak, abs_s);
+    valley = std::min(valley, abs_s);
+  }
+  CHECK(peak > valley * 2.0f);
+}
