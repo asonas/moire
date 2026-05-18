@@ -211,16 +211,22 @@ std::size_t Synth::activeVoiceCount() const noexcept {
 }
 
 void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
+  const double base_cutoff = base_filter_cutoff_hz_.load(std::memory_order_relaxed);
+  const double depth = filter_env_depth_.load(std::memory_order_relaxed);
+  constexpr double kOctaveRange = 4.0;
+
   for (std::uint32_t i = 0; i < frameCount; ++i) {
     float sum = 0.0f;
     for (auto& slot : voices_) {
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
-      slot.filter_env.tick();
+      const float filter_env_level = slot.filter_env.tick();
       const float raw = slot.voice.processSample(store_) * env_level * slot.cluster_gain;
-      sum += slot.filter.process(raw);
+
+      const double modulated_cutoff = base_cutoff * std::pow(2.0, depth * filter_env_level * kOctaveRange);
+      sum += slot.filter.process(raw, modulated_cutoff);
+
       if (slot.envelope.isIdle()) {
-        // Release 完了。voice を解放。next allocateVoice がここを拾う。
         slot.active.store(false, std::memory_order_release);
       }
     }

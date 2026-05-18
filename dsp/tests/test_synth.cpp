@@ -453,6 +453,127 @@ TEST_CASE("Synth filter LPF at low cutoff attenuates high pitch") {
   CHECK(filt_rms < open_rms * 0.3);
 }
 
+TEST_CASE("Synth filter envelope modulates cutoff upward with positive depth") {
+  // depth=+1 かつ base_cutoff が低い状態で noteOn すると、
+  // フィルターエンベロープが Attack → Decay → Sustain と推移するにつれて
+  // cutoff が上昇し、高周波成分が通るようになる。
+  // 深さ 0 の場合より RMS が大きければ変調が効いていると判断する。
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+
+  synth.setAttack(0.0001);
+  synth.setDecay(0.0001);
+  synth.setSustain(1.0);
+  synth.setRelease(1.0);
+
+  // フィルターエンベロープは Attack 短め、Sustain=1 で開き放しにする
+  synth.setFilterEnvAttack(0.01);   // 480 sample で peak
+  synth.setFilterEnvDecay(0.0001);
+  synth.setFilterEnvSustain(1.0);
+  synth.setFilterEnvRelease(1.0);
+
+  // base cutoff を 300 Hz に絞り、depth=+1 で最大 4 oct 開く
+  synth.setFilterCutoff(300.0);
+
+  // depth=0: エンベロープ変調なし → base_cutoff のまま
+  synth.setFilterEnvDepth(0.0);
+  synth.noteOn(96, 100);  // ~2093 Hz (cutoff 300 より高い)
+  std::vector<float> buf_depth0(4800);
+  synth.renderFrames(4800, buf_depth0.data());
+  double rms_depth0 = 0.0;
+  for (float s : buf_depth0) rms_depth0 += static_cast<double>(s) * s;
+  rms_depth0 = std::sqrt(rms_depth0 / buf_depth0.size());
+  synth.allNotesOff();
+  for (int i = 0; i < 300; ++i) synth.renderFrames(4800, buf_depth0.data());
+
+  // depth=+1: エンベロープが cutoff を開く → 高周波が通り RMS 増大
+  synth.setFilterEnvDepth(1.0);
+  synth.noteOn(96, 100);
+  std::vector<float> buf_depth1(4800);
+  synth.renderFrames(4800, buf_depth1.data());
+  double rms_depth1 = 0.0;
+  for (float s : buf_depth1) rms_depth1 += static_cast<double>(s) * s;
+  rms_depth1 = std::sqrt(rms_depth1 / buf_depth1.size());
+
+  CHECK(rms_depth1 > rms_depth0 * 1.5);
+}
+
+TEST_CASE("Synth filter envelope depth=0 does not change cutoff") {
+  // depth=0 のとき、フィルターエンベロープが動いても cutoff は変わらず
+  // base_filter_cutoff_hz_ 相当の応答になる。
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+
+  synth.setAttack(0.0001);
+  synth.setDecay(0.0001);
+  synth.setSustain(1.0);
+  synth.setRelease(1.0);
+  synth.setFilterEnvAttack(0.0001);
+  synth.setFilterEnvDecay(0.0001);
+  synth.setFilterEnvSustain(1.0);
+  synth.setFilterEnvRelease(1.0);
+  synth.setFilterCutoff(300.0);
+  synth.setFilterEnvDepth(0.0);
+
+  synth.noteOn(96, 100);
+  std::vector<float> buf(4800);
+  synth.renderFrames(4800, buf.data());
+  double rms = 0.0;
+  for (float s : buf) rms += static_cast<double>(s) * s;
+  rms = std::sqrt(rms / buf.size());
+
+  // 300 Hz LPF で 2093 Hz の正弦波を通せば RMS は大幅に減衰する
+  CHECK(rms < 0.05);
+}
+
+TEST_CASE("Synth filter envelope negative depth closes filter") {
+  // depth=-1 で noteOn すると、フィルターエンベロープが cutoff を下げる。
+  // base_cutoff 開放 (20kHz) + depth=-1 → Attack 中に cutoff が下がり、
+  // 高周波が減衰する (depth=0 の RMS より小さい)。
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+
+  synth.setAttack(0.0001);
+  synth.setDecay(0.0001);
+  synth.setSustain(1.0);
+  synth.setRelease(1.0);
+
+  synth.setFilterEnvAttack(0.001);
+  synth.setFilterEnvDecay(0.0001);
+  synth.setFilterEnvSustain(1.0);
+  synth.setFilterEnvRelease(1.0);
+
+  synth.setFilterCutoff(20000.0);
+
+  // depth=0: フルオープン
+  synth.setFilterEnvDepth(0.0);
+  synth.noteOn(96, 100);
+  std::vector<float> buf0(4800);
+  synth.renderFrames(4800, buf0.data());
+  double rms0 = 0.0;
+  for (float s : buf0) rms0 += static_cast<double>(s) * s;
+  rms0 = std::sqrt(rms0 / buf0.size());
+  synth.allNotesOff();
+  for (int i = 0; i < 300; ++i) synth.renderFrames(4800, buf0.data());
+
+  // depth=-1: Attack ピーク時に cutoff が大きく下がる → 減衰
+  synth.setFilterEnvDepth(-1.0);
+  synth.noteOn(96, 100);
+  std::vector<float> buf1(4800);
+  synth.renderFrames(4800, buf1.data());
+  double rms1 = 0.0;
+  for (float s : buf1) rms1 += static_cast<double>(s) * s;
+  rms1 = std::sqrt(rms1 / buf1.size());
+
+  CHECK(rms1 < rms0 * 0.7);
+}
+
 TEST_CASE("Synth clamps unison count and detune setters") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
