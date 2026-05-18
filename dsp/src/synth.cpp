@@ -18,6 +18,7 @@ Synth::Synth() {
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.envelope.setSampleRate(sample_rate_);
+    slot.filter_env.setSampleRate(sample_rate_);
     slot.filter.setSampleRate(sample_rate_);
   }
 }
@@ -27,6 +28,7 @@ void Synth::setSampleRate(double sr) noexcept {
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.envelope.setSampleRate(sample_rate_);
+    slot.filter_env.setSampleRate(sample_rate_);
     slot.filter.setSampleRate(sample_rate_);
   }
 }
@@ -49,6 +51,8 @@ std::size_t Synth::numFrames() const noexcept {
 }
 
 void Synth::setFilterCutoff(double hz) noexcept {
+  const double clamped = std::clamp(hz, 20.0, 20000.0);
+  base_filter_cutoff_hz_.store(clamped, std::memory_order_relaxed);
   for (auto& slot : voices_) slot.filter.setCutoffHz(hz);
 }
 
@@ -61,6 +65,26 @@ void Synth::setFilterType(int type) noexcept {
   if (type == 1) t = Filter::Type::HPF;
   else if (type == 2) t = Filter::Type::BPF;
   for (auto& slot : voices_) slot.filter.setType(t);
+}
+
+void Synth::setFilterEnvAttack(double seconds) noexcept {
+  for (auto& slot : voices_) slot.filter_env.setAttackSeconds(seconds);
+}
+
+void Synth::setFilterEnvDecay(double seconds) noexcept {
+  for (auto& slot : voices_) slot.filter_env.setDecaySeconds(seconds);
+}
+
+void Synth::setFilterEnvSustain(double level) noexcept {
+  for (auto& slot : voices_) slot.filter_env.setSustainLevel(level);
+}
+
+void Synth::setFilterEnvRelease(double seconds) noexcept {
+  for (auto& slot : voices_) slot.filter_env.setReleaseSeconds(seconds);
+}
+
+void Synth::setFilterEnvDepth(double depth) noexcept {
+  filter_env_depth_.store(std::clamp(depth, -1.0, 1.0), std::memory_order_relaxed);
 }
 
 void Synth::setAttack(double seconds) noexcept {
@@ -130,6 +154,7 @@ void Synth::noteOn(int midi, int velocity) noexcept {
   forEachActiveByNote(midi, [&](VoiceSlot& slot) {
     slot.start_tick = ++tick_counter_;
     slot.envelope.noteOn();
+    slot.filter_env.noteOn();
     retriggered = true;
   });
   if (retriggered) return;
@@ -154,6 +179,7 @@ void Synth::noteOn(int midi, int velocity) noexcept {
     slot.cluster_gain = cluster_gain;
     slot.voice.setFrequency(hz);
     slot.envelope.noteOn();
+    slot.filter_env.noteOn();
     slot.active.store(true, std::memory_order_release);
   }
 }
@@ -163,6 +189,7 @@ void Synth::noteOff(int midi) noexcept {
   // midi_note は **クリアしない**: Release 完了は RT 側が active=false で示す。
   forEachActiveByNote(midi, [](VoiceSlot& slot) {
     slot.envelope.noteOff();
+    slot.filter_env.noteOff();
   });
 }
 
@@ -170,6 +197,7 @@ void Synth::allNotesOff() noexcept {
   for (auto& slot : voices_) {
     if (slot.active.load(std::memory_order_acquire)) {
       slot.envelope.noteOff();
+      slot.filter_env.noteOff();
     }
   }
 }
@@ -188,6 +216,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
     for (auto& slot : voices_) {
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
+      slot.filter_env.tick();
       const float raw = slot.voice.processSample(store_) * env_level * slot.cluster_gain;
       sum += slot.filter.process(raw);
       if (slot.envelope.isIdle()) {

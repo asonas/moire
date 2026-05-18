@@ -40,6 +40,15 @@ class Synth {
   void setFilterResonance(double q) noexcept;
   void setFilterType(int type) noexcept;  // 0=LPF, 1=HPF, 2=BPF
 
+  // Filter envelope (main thread)。Amp envelope と独立に Attack/Decay/Sustain/Release を持つ。
+  void setFilterEnvAttack(double seconds) noexcept;
+  void setFilterEnvDecay(double seconds) noexcept;
+  void setFilterEnvSustain(double level) noexcept;
+  void setFilterEnvRelease(double seconds) noexcept;
+
+  // Filter envelope の cutoff へのモジュレーション深さ [-1, +1]。±4 octave。
+  void setFilterEnvDepth(double depth) noexcept;
+
   // Unison (main thread)。count は [1, kMaxUnison] にクランプ。cents は [0, 100] にクランプ。
   void setUnisonCount(int count) noexcept;
   void setUnisonDetuneCents(double cents) noexcept;
@@ -58,6 +67,7 @@ class Synth {
   struct VoiceSlot {
     WavetableVoice voice;
     Envelope envelope;
+    Envelope filter_env;
     Filter filter;
     std::atomic<bool> active{false};
     int midi_note = -1;        // main thread only。Release 中も保持。
@@ -84,6 +94,8 @@ class Synth {
   std::uint32_t next_cluster_id_ = 1;
   std::atomic<int> unison_count_{1};
   std::atomic<double> unison_detune_cents_{0.0};
+  std::atomic<double> base_filter_cutoff_hz_{20000.0};
+  std::atomic<double> filter_env_depth_{0.0};
 };
 
 }  // namespace moire
