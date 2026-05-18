@@ -15,6 +15,7 @@ double midi_to_hz(int midi) noexcept {
 }  // namespace
 
 Synth::Synth() {
+  lfo_.setSampleRate(sample_rate_);
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.envelope.setSampleRate(sample_rate_);
@@ -25,6 +26,7 @@ Synth::Synth() {
 
 void Synth::setSampleRate(double sr) noexcept {
   sample_rate_ = sr > 0.0 ? sr : 48000.0;
+  lfo_.setSampleRate(sample_rate_);
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.envelope.setSampleRate(sample_rate_);
@@ -85,6 +87,31 @@ void Synth::setFilterEnvRelease(double seconds) noexcept {
 
 void Synth::setFilterEnvDepth(double depth) noexcept {
   filter_env_depth_.store(std::clamp(depth, -1.0, 1.0), std::memory_order_relaxed);
+}
+
+void Synth::setLfoRate(double hz) noexcept {
+  lfo_.setRateHz(hz);
+}
+
+void Synth::setLfoWaveform(int waveform) noexcept {
+  LFO::Waveform wf = LFO::Waveform::Sine;
+  if (waveform == 1) wf = LFO::Waveform::Triangle;
+  else if (waveform == 2) wf = LFO::Waveform::Square;
+  else if (waveform == 3) wf = LFO::Waveform::Saw;
+  lfo_.setWaveform(wf);
+}
+
+void Synth::setLfoDepth(double depth) noexcept {
+  lfo_depth_.store(std::clamp(depth, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+void Synth::setLfoDestination(int dest) noexcept {
+  LfoDestination d = LfoDestination::None;
+  if (dest == 1) d = LfoDestination::Pitch;
+  else if (dest == 2) d = LfoDestination::Cutoff;
+  else if (dest == 3) d = LfoDestination::Volume;
+  else if (dest == 4) d = LfoDestination::FramePosition;
+  lfo_destination_.store(d, std::memory_order_relaxed);
 }
 
 void Synth::setAttack(double seconds) noexcept {

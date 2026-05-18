@@ -8,6 +8,7 @@
 
 #include "moire/envelope.hpp"
 #include "moire/filter.hpp"
+#include "moire/lfo.hpp"
 #include "moire/wavetable_store.hpp"
 #include "moire/wavetable_voice.hpp"
 
@@ -48,6 +49,20 @@ class Synth {
 
   // Filter envelope の cutoff へのモジュレーション深さ [-1, +1]。±4 octave。
   void setFilterEnvDepth(double depth) noexcept;
+
+  enum class LfoDestination : std::uint8_t {
+    None = 0,
+    Pitch = 1,
+    Cutoff = 2,
+    Volume = 3,
+    FramePosition = 4
+  };
+
+  // LFO (main thread)
+  void setLfoRate(double hz) noexcept;
+  void setLfoWaveform(int waveform) noexcept;  // 0=Sine, 1=Triangle, 2=Square, 3=Saw
+  void setLfoDepth(double depth) noexcept;     // clamp [0, 1]
+  void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition
 
   // Unison (main thread)。count は [1, kMaxUnison] にクランプ。cents は [0, 100] にクランプ。
   void setUnisonCount(int count) noexcept;
@@ -96,6 +111,9 @@ class Synth {
   std::atomic<double> unison_detune_cents_{0.0};
   std::atomic<double> base_filter_cutoff_hz_{20000.0};
   std::atomic<double> filter_env_depth_{0.0};
+  LFO lfo_;
+  std::atomic<double> lfo_depth_{0.0};
+  std::atomic<LfoDestination> lfo_destination_{LfoDestination::None};
 };
 
 }  // namespace moire
