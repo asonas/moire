@@ -2,6 +2,23 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M5h: Stereo + Pan (equal-power、Unison Spread、LFO Pan destination)
+
+- 2026-05-18 merged from `feature/m5h-stereo`
+- 計画: [docs/superpowers/plans/2026-05-18-moire-m5h-stereo.md](docs/superpowers/plans/2026-05-18-moire-m5h-stereo.md)
+
+変更点:
+
+- `Synth::renderFrames` を stereo 化 (`outL`, `outR` の 2 ポインタを取る新シグネチャ)。既存 mono overload は削除し、テストを全て stereo overload 経由に書き換え (24 箇所の呼び出しサイトを機械的に修正)
+- `VoiceSlot` に `pan_position` / `pan_l` / `pan_r` を追加。equal-power 形式 (`theta = (pan + 1) * π/4`、`pan_l = cos(theta)`、`pan_r = sin(theta)`) で precompute する `compute_pan_gains` ヘルパーを追加
+- `noteOn` のクラスタ allocation で各 voice に pan を設定。Unison Spread に基づいて `pan = spread * (2i/(n-1) - 1)` でクラスタ N voice を線形配分。spread=1 で両端 voice が完全 L / 完全 R
+- `Synth` に `unison_spread_` atomic と `setUnisonSpread` setter + `unisonSpread` getter を追加
+- `LfoDestination` に `Pan = 5` を追加。Pan destination が active のときのみ、`renderFrames` は per-sample で `effective_pan = base_pan + lfo_mod` を計算し `compute_pan_gains` で per-sample pan_l/pan_r を作る fast path (それ以外はキャッシュ済み `slot.pan_l`/`slot.pan_r` を使用)
+- iOS: `MoireDSPKernel` の renderFrames API を `renderFrames:intoLeft:right:` に変更 (mono API 削除)、`setUnisonSpread` を追加、AudioEngine を `channels: 2` の AVAudioFormat に変更し、render callback で planar 2-buffer の L/R に書き込む。master gain (0.25) は両チャンネルに適用
+- iOS UI: ContentView の Unison GroupBox に Spread スライダーを追加、LFO Destination Picker に Pan オプションを追加 (6 オプション)
+- DSP テスト 84 → 89 件 (+5: pan center 等価 / unison spread clamp / unison cluster spread 効果 / LFO Pan モジュレーション)。既存の mono renderFrames を使うテストは全て stereo overload に書き換え
+- iOS ビルド成功、warning なし
+
 ## M5g: LFO (1 本、Sine / Triangle / Square / Saw、Pitch / Cutoff / Volume / FramePosition モジュレーション)
 
 - 2026-05-18 merged from `feature/m5g-lfo`
