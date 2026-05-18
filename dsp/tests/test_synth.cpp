@@ -13,8 +13,10 @@ TEST_CASE("Synth: default has no active voice and outputs silence") {
   synth.setSampleRate(48000.0);
   CHECK(synth.activeVoiceCount() == 0);
   std::vector<float> buf(256, 1.0f);
-  synth.renderFrames(256, buf.data());
+  std::vector<float> bufR(256, 1.0f);
+  synth.renderFrames(256, buf.data(), bufR.data());
   for (float s : buf) CHECK(s == 0.0f);
+  for (float s : bufR) CHECK(s == 0.0f);
 }
 
 TEST_CASE("Synth: noteOn produces non-zero output once a wavetable is loaded") {
@@ -26,7 +28,8 @@ TEST_CASE("Synth: noteOn produces non-zero output once a wavetable is loaded") {
   CHECK(synth.activeVoiceCount() == 1);
 
   std::vector<float> buf(1024, 0.0f);
-  synth.renderFrames(1024, buf.data());
+  std::vector<float> bufR(1024, 0.0f);
+  synth.renderFrames(1024, buf.data(), bufR.data());
   double sum_sq = 0.0;
   for (float s : buf) sum_sq += static_cast<double>(s) * s;
   CHECK(sum_sq > 0.0);
@@ -45,11 +48,13 @@ TEST_CASE("Synth: noteOff stops the corresponding voice after release") {
   synth.noteOff(69);
 
   std::vector<float> buf(512, 1.0f);
-  synth.renderFrames(512, buf.data());
+  std::vector<float> bufR(512, 1.0f);
+  synth.renderFrames(512, buf.data(), bufR.data());
   // Release 完了で voice が自動解放される。
   CHECK(synth.activeVoiceCount() == 0);
   // 末尾 256 sample は完全に 0。
   for (int i = 256; i < 512; ++i) CHECK(buf[i] == 0.0f);
+  for (int i = 256; i < 512; ++i) CHECK(bufR[i] == 0.0f);
 }
 
 TEST_CASE("Synth: polyphonic multi-note playback sums voices") {
@@ -69,7 +74,8 @@ TEST_CASE("Synth: polyphonic multi-note playback sums voices") {
   CHECK(synth.activeVoiceCount() == 3);
 
   std::vector<float> buf(2048, 0.0f);
-  synth.renderFrames(2048, buf.data());
+  std::vector<float> bufR(2048, 0.0f);
+  synth.renderFrames(2048, buf.data(), bufR.data());
   // 単音のときより和音のほうがピーク振幅が大きい (ほとんどの位相で和)
   // soft_clip により出力は ±1 以内に収まるが、和音のほうが単音より振幅が大きい
   float peak = 0.0f;
@@ -97,13 +103,15 @@ TEST_CASE("Synth: 25th note steals the oldest voice") {
   synth.noteOff(60);
   // 一度 render して Release があれば完了させる (この場合は no-op だが念のため)
   std::vector<float> warm(512);
-  synth.renderFrames(512, warm.data());
+  std::vector<float> warmR(512);
+  synth.renderFrames(512, warm.data(), warmR.data());
   CHECK(synth.activeVoiceCount() == 24);
 
   // 100 の noteOff で envelope.noteOff → Release → 自動解放
   synth.noteOff(100);
   std::vector<float> tail(512);
-  synth.renderFrames(512, tail.data());
+  std::vector<float> tailR(512);
+  synth.renderFrames(512, tail.data(), tailR.data());
   CHECK(synth.activeVoiceCount() == 23);
 }
 
@@ -124,7 +132,8 @@ TEST_CASE("Synth: same-note retrigger reuses the existing voice") {
 
   synth.noteOff(60);
   std::vector<float> buf(512);
-  synth.renderFrames(512, buf.data());
+  std::vector<float> bufR(512);
+  synth.renderFrames(512, buf.data(), bufR.data());
   CHECK(synth.activeVoiceCount() == 0);
 }
 
@@ -143,10 +152,12 @@ TEST_CASE("Synth: allNotesOff silences all voices") {
   synth.allNotesOff();
 
   std::vector<float> buf(512, 1.0f);
-  synth.renderFrames(512, buf.data());
+  std::vector<float> bufR(512, 1.0f);
+  synth.renderFrames(512, buf.data(), bufR.data());
   CHECK(synth.activeVoiceCount() == 0);
   // 末尾 256 sample は完全に 0。
   for (int i = 256; i < 512; ++i) CHECK(buf[i] == 0.0f);
+  for (int i = 256; i < 512; ++i) CHECK(bufR[i] == 0.0f);
 }
 
 TEST_CASE("Synth: loadWavetable propagates to all voices via shared store") {
@@ -159,14 +170,16 @@ TEST_CASE("Synth: loadWavetable propagates to all voices via shared store") {
   // 最初は空テーブル -> 鳴らしても無音
   synth.noteOn(60, 100);
   std::vector<float> buf(256, 1.0f);
-  synth.renderFrames(256, buf.data());
+  std::vector<float> bufR(256, 1.0f);
+  synth.renderFrames(256, buf.data(), bufR.data());
   for (float s : buf) CHECK(s == 0.0f);
 
   // wavetable load 後は鳴る
   auto sine = moire::generate_sine_table(moire::kFrameSize);
   synth.loadWavetable(sine, 1);
   for (float& s : buf) s = 0.0f;
-  synth.renderFrames(256, buf.data());
+  for (float& s : bufR) s = 0.0f;
+  synth.renderFrames(256, buf.data(), bufR.data());
   double sum_sq = 0.0;
   for (float s : buf) sum_sq += static_cast<double>(s) * s;
   CHECK(sum_sq > 0.0);
@@ -191,8 +204,9 @@ TEST_CASE("Synth: concurrent renderFrames vs noteOn stays finite") {
 
   bool ok = true;
   std::vector<float> buf(256, 0.0f);
+  std::vector<float> bufR(256, 0.0f);
   for (int iter = 0; iter < 5000; ++iter) {
-    synth.renderFrames(256, buf.data());
+    synth.renderFrames(256, buf.data(), bufR.data());
     for (float s : buf) {
       if (!std::isfinite(s)) { ok = false; break; }
     }
@@ -215,18 +229,21 @@ TEST_CASE("Synth: envelope release leaves voice active during fade then auto-dea
   synth.noteOn(69, 100);
 
   std::vector<float> warm(512);
-  synth.renderFrames(512, warm.data());  // attack/decay 終了、sustain に到達
+  std::vector<float> warmR(512);
+  synth.renderFrames(512, warm.data(), warmR.data());  // attack/decay 終了、sustain に到達
   CHECK(synth.activeVoiceCount() == 1);
 
   synth.noteOff(69);
   // Release 中は active が維持される。
   std::vector<float> mid(1024);
-  synth.renderFrames(1024, mid.data());
+  std::vector<float> midR(1024);
+  synth.renderFrames(1024, mid.data(), midR.data());
   CHECK(synth.activeVoiceCount() == 1);
 
   // Release 完了 (>2400 sample) を待つ
   std::vector<float> tail(3000);
-  synth.renderFrames(3000, tail.data());
+  std::vector<float> tailR(3000);
+  synth.renderFrames(3000, tail.data(), tailR.data());
   CHECK(synth.activeVoiceCount() == 0);
 }
 
@@ -242,16 +259,19 @@ TEST_CASE("Synth: retrigger during release re-attacks") {
 
   synth.noteOn(69, 100);
   std::vector<float> a(512);
-  synth.renderFrames(512, a.data());  // sustain
+  std::vector<float> aR(512);
+  synth.renderFrames(512, a.data(), aR.data());  // sustain
   synth.noteOff(69);
   std::vector<float> b(2000);
-  synth.renderFrames(2000, b.data());  // release 中
+  std::vector<float> bR(2000);
+  synth.renderFrames(2000, b.data(), bR.data());  // release 中
   REQUIRE(synth.activeVoiceCount() == 1);
 
   synth.noteOn(69, 100);  // 同 note を release 中に再トリガ
   CHECK(synth.activeVoiceCount() == 1);  // voice 数は変わらず
   std::vector<float> c(2000);
-  synth.renderFrames(2000, c.data());
+  std::vector<float> cR(2000);
+  synth.renderFrames(2000, c.data(), cR.data());
   // retrigger 後のサンプルが sustain 付近 (>0.5) に戻っていれば Attack を経たと判断できる。
   float peak = 0.0f;
   for (float s : c) peak = std::max(peak, std::abs(s));
@@ -271,18 +291,21 @@ TEST_CASE("Synth: setAttack longer attack delays peak amplitude") {
 
   // 最初の 256 sample のピーク振幅は attack の途中なので小さい
   std::vector<float> early(256);
-  synth.renderFrames(256, early.data());
+  std::vector<float> earlyR(256);
+  synth.renderFrames(256, early.data(), earlyR.data());
   float early_peak = 0.0f;
   for (float s : early) early_peak = std::max(early_peak, std::abs(s));
   CHECK(early_peak < 0.5f);
 
   // 4800 sample 進めて attack 完了後の sustain
   std::vector<float> late(4800);
-  synth.renderFrames(4800, late.data());
+  std::vector<float> lateR(4800);
+  synth.renderFrames(4800, late.data(), lateR.data());
   float late_peak = 0.0f;
   for (float s : late) late_peak = std::max(late_peak, std::abs(s));
-  // soft_clip(1.0) = tanh(1.0) ≈ 0.762 なので 0.9 は過大。0.7 に緩める。
-  CHECK(late_peak > 0.7f);
+  // soft_clip(1.0) = tanh(1.0) ≈ 0.762。center pan (pan_l=1/sqrt(2)≈0.707) により
+  // L チャンネルのピークは 0.762 * 0.707 ≈ 0.539 になるため閾値を 0.5 にする。
+  CHECK(late_peak > 0.5f);
 }
 
 TEST_CASE("Synth: allNotesOff triggers release on all active voices") {
@@ -297,12 +320,14 @@ TEST_CASE("Synth: allNotesOff triggers release on all active voices") {
 
   for (int midi = 60; midi < 64; ++midi) synth.noteOn(midi, 100);
   std::vector<float> warm(512);
-  synth.renderFrames(512, warm.data());
+  std::vector<float> warmR(512);
+  synth.renderFrames(512, warm.data(), warmR.data());
   CHECK(synth.activeVoiceCount() == 4);
 
   synth.allNotesOff();
   std::vector<float> tail(2000);
-  synth.renderFrames(2000, tail.data());
+  std::vector<float> tailR(2000);
+  synth.renderFrames(2000, tail.data(), tailR.data());
   CHECK(synth.activeVoiceCount() == 0);
 }
 
@@ -345,8 +370,9 @@ TEST_CASE("noteOff releases all voices in a unison cluster") {
 
   synth.noteOff(72);
   std::vector<float> out(64);
+  std::vector<float> outR(64);
   for (int i = 0; i < 100; ++i) {
-    synth.renderFrames(64, out.data());
+    synth.renderFrames(64, out.data(), outR.data());
   }
   CHECK(synth.activeVoiceCount() == 0);
 }
@@ -367,16 +393,18 @@ TEST_CASE("unison cluster output is scaled by 1/sqrt(N) with zero detune") {
   synth.setUnisonCount(1);
   synth.noteOn(69, 100);
   std::vector<float> out1(4800);
-  synth.renderFrames(4800, out1.data());
+  std::vector<float> out1R(4800);
+  synth.renderFrames(4800, out1.data(), out1R.data());
   float peak1 = 0.0f;
   for (float s : out1) peak1 = std::max(peak1, std::abs(s));
   synth.allNotesOff();
-  for (int i = 0; i < 200; ++i) synth.renderFrames(out1.size(), out1.data());
+  for (int i = 0; i < 200; ++i) synth.renderFrames(out1.size(), out1.data(), out1R.data());
 
   synth.setUnisonCount(4);
   synth.noteOn(69, 100);
   std::vector<float> out4(4800);
-  synth.renderFrames(4800, out4.data());
+  std::vector<float> out4R(4800);
+  synth.renderFrames(4800, out4.data(), out4R.data());
   float peak4 = 0.0f;
   for (float s : out4) peak4 = std::max(peak4, std::abs(s));
 
@@ -415,7 +443,8 @@ TEST_CASE("renderFrames output stays within [-1, 1] even with high voice count")
     synth.noteOn(60 + n * 4, 100);  // 3 notes × Unison 7 = 21 voices
   }
   std::vector<float> out(4800);
-  synth.renderFrames(4800, out.data());
+  std::vector<float> outR(4800);
+  synth.renderFrames(4800, out.data(), outR.data());
 
   float peak = 0.0f;
   for (float s : out) peak = std::max(peak, std::abs(s));
@@ -434,18 +463,20 @@ TEST_CASE("Synth filter LPF at low cutoff attenuates high pitch") {
 
   synth.setFilterCutoff(20000.0);
   std::vector<float> open(4800);
-  synth.renderFrames(4800, open.data());
+  std::vector<float> openR(4800);
+  synth.renderFrames(4800, open.data(), openR.data());
   double open_rms = 0.0;
   for (float s : open) open_rms += static_cast<double>(s) * s;
   open_rms = std::sqrt(open_rms / open.size());
 
   synth.allNotesOff();
-  for (int i = 0; i < 200; ++i) synth.renderFrames(open.size(), open.data());
+  for (int i = 0; i < 200; ++i) synth.renderFrames(open.size(), open.data(), openR.data());
 
   synth.setFilterCutoff(200.0);
   synth.noteOn(96, 100);
   std::vector<float> filtered(4800);
-  synth.renderFrames(4800, filtered.data());
+  std::vector<float> filteredR(4800);
+  synth.renderFrames(4800, filtered.data(), filteredR.data());
   double filt_rms = 0.0;
   for (float s : filtered) filt_rms += static_cast<double>(s) * s;
   filt_rms = std::sqrt(filt_rms / filtered.size());
@@ -481,18 +512,20 @@ TEST_CASE("Synth filter envelope modulates cutoff upward with positive depth") {
   synth.setFilterEnvDepth(0.0);
   synth.noteOn(96, 100);  // ~2093 Hz (cutoff 300 より高い)
   std::vector<float> buf_depth0(4800);
-  synth.renderFrames(4800, buf_depth0.data());
+  std::vector<float> buf_depth0R(4800);
+  synth.renderFrames(4800, buf_depth0.data(), buf_depth0R.data());
   double rms_depth0 = 0.0;
   for (float s : buf_depth0) rms_depth0 += static_cast<double>(s) * s;
   rms_depth0 = std::sqrt(rms_depth0 / buf_depth0.size());
   synth.allNotesOff();
-  for (int i = 0; i < 300; ++i) synth.renderFrames(4800, buf_depth0.data());
+  for (int i = 0; i < 300; ++i) synth.renderFrames(4800, buf_depth0.data(), buf_depth0R.data());
 
   // depth=+1: エンベロープが cutoff を開く → 高周波が通り RMS 増大
   synth.setFilterEnvDepth(1.0);
   synth.noteOn(96, 100);
   std::vector<float> buf_depth1(4800);
-  synth.renderFrames(4800, buf_depth1.data());
+  std::vector<float> buf_depth1R(4800);
+  synth.renderFrames(4800, buf_depth1.data(), buf_depth1R.data());
   double rms_depth1 = 0.0;
   for (float s : buf_depth1) rms_depth1 += static_cast<double>(s) * s;
   rms_depth1 = std::sqrt(rms_depth1 / buf_depth1.size());
@@ -521,7 +554,8 @@ TEST_CASE("Synth filter envelope depth=0 does not change cutoff") {
 
   synth.noteOn(96, 100);
   std::vector<float> buf(4800);
-  synth.renderFrames(4800, buf.data());
+  std::vector<float> bufR(4800);
+  synth.renderFrames(4800, buf.data(), bufR.data());
   double rms = 0.0;
   for (float s : buf) rms += static_cast<double>(s) * s;
   rms = std::sqrt(rms / buf.size());
@@ -555,18 +589,20 @@ TEST_CASE("Synth filter envelope negative depth closes filter") {
   synth.setFilterEnvDepth(0.0);
   synth.noteOn(96, 100);
   std::vector<float> buf0(4800);
-  synth.renderFrames(4800, buf0.data());
+  std::vector<float> buf0R(4800);
+  synth.renderFrames(4800, buf0.data(), buf0R.data());
   double rms0 = 0.0;
   for (float s : buf0) rms0 += static_cast<double>(s) * s;
   rms0 = std::sqrt(rms0 / buf0.size());
   synth.allNotesOff();
-  for (int i = 0; i < 300; ++i) synth.renderFrames(4800, buf0.data());
+  for (int i = 0; i < 300; ++i) synth.renderFrames(4800, buf0.data(), buf0R.data());
 
   // depth=-1: Attack ピーク時に cutoff が大きく下がる → 減衰
   synth.setFilterEnvDepth(-1.0);
   synth.noteOn(96, 100);
   std::vector<float> buf1(4800);
-  synth.renderFrames(4800, buf1.data());
+  std::vector<float> buf1R(4800);
+  synth.renderFrames(4800, buf1.data(), buf1R.data());
   double rms1 = 0.0;
   for (float s : buf1) rms1 += static_cast<double>(s) * s;
   rms1 = std::sqrt(rms1 / buf1.size());
@@ -609,7 +645,8 @@ TEST_CASE("LFO modulates volume when destination is Volume") {
   synth.setLfoDestination(3);  // Volume
 
   std::vector<float> out(4800);
-  synth.renderFrames(4800, out.data());
+  std::vector<float> outR(4800);
+  synth.renderFrames(4800, out.data(), outR.data());
 
   float peak = 0.0f;
   float valley = 1e9f;
@@ -619,4 +656,21 @@ TEST_CASE("LFO modulates volume when destination is Volume") {
     valley = std::min(valley, abs_s);
   }
   CHECK(peak > valley * 2.0f);
+}
+
+TEST_CASE("Voice with default pan_position 0 sends equal signal to both channels") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  std::vector<float> outL(1024), outR(1024);
+  synth.renderFrames(1024, outL.data(), outR.data());
+
+  for (std::size_t i = 0; i < outL.size(); ++i) {
+    CHECK(outL[i] == doctest::Approx(outR[i]).epsilon(1e-6));
+  }
 }

@@ -76,7 +76,6 @@ class Synth {
 
   std::size_t activeVoiceCount() const noexcept;
 
-  void renderFrames(std::uint32_t frameCount, float* out) noexcept;
   void renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept;
 
  private:

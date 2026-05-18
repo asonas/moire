@@ -12,6 +12,13 @@ double midi_to_hz(int midi) noexcept {
   return 440.0 * std::pow(2.0, (static_cast<double>(midi) - 69.0) / 12.0);
 }
 
+inline void compute_pan_gains(float pan_position, float& out_l, float& out_r) noexcept {
+  constexpr float kPiOver4 = 0.7853981633974483f;
+  const float theta = (pan_position + 1.0f) * kPiOver4;
+  out_l = std::cos(theta);
+  out_r = std::sin(theta);
+}
+
 }  // namespace
 
 Synth::Synth() {
@@ -204,6 +211,8 @@ void Synth::noteOn(int midi, int velocity) noexcept {
     slot.start_tick = ++tick_counter_;
     slot.cluster_id = cluster_id;
     slot.cluster_gain = cluster_gain;
+    slot.pan_position = 0.0f;
+    compute_pan_gains(0.0f, slot.pan_l, slot.pan_r);
     slot.voice.setFrequency(hz);
     slot.envelope.noteOn();
     slot.filter_env.noteOn();
@@ -237,7 +246,8 @@ std::size_t Synth::activeVoiceCount() const noexcept {
   return n;
 }
 
-void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
+
+void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept {
   const double base_cutoff = base_filter_cutoff_hz_.load(std::memory_order_relaxed);
   const double filter_env_depth_val = filter_env_depth_.load(std::memory_order_relaxed);
   const double lfo_depth = lfo_depth_.load(std::memory_order_relaxed);
@@ -272,7 +282,8 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
         break;
     }
 
-    float sum = 0.0f;
+    float sum_l = 0.0f;
+    float sum_r = 0.0f;
     for (auto& slot : voices_) {
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
@@ -284,19 +295,17 @@ void Synth::renderFrames(std::uint32_t frameCount, float* out) noexcept {
           filter_env_depth_val * static_cast<double>(filter_env_level) * kOctaveRange
           + cutoff_lfo_octaves;
       const double modulated_cutoff = base_cutoff * std::pow(2.0, total_cutoff_octaves);
-      sum += slot.filter.process(raw, modulated_cutoff);
+      const float filtered = slot.filter.process(raw, modulated_cutoff);
+      sum_l += filtered * slot.pan_l;
+      sum_r += filtered * slot.pan_r;
 
       if (slot.envelope.isIdle()) {
         slot.active.store(false, std::memory_order_release);
       }
     }
-    out[i] = soft_clip(sum);
+    outL[i] = soft_clip(sum_l);
+    outR[i] = soft_clip(sum_r);
   }
-}
-
-void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept {
-  renderFrames(frameCount, outL);
-  for (std::uint32_t i = 0; i < frameCount; ++i) outR[i] = outL[i];
 }
 
 }  // namespace moire
