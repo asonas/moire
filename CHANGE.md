@@ -16,6 +16,7 @@ main に取り込まれた機能のサマリ。新しいものほど上に並ぶ
 - `Synth` に `setFilterCutoff` / `setFilterResonance` / `setFilterType` setter を追加 (全 voice にブロードキャスト)、サンプルレート伝搬も Filter まで拡張
 - `noteOn` で新規クラスタを割り当てる時に `slot.filter.reset()` を呼び、前の音の filter state を引きずらないようにする (retrigger 時は連続性のため reset しない)
 - iOS: `MoireDSPKernel` に `setFilterCutoff` / `setFilterResonance` / `setFilterType` を追加、AudioEngine に Swift ラッパー、ContentView に Filter GroupBox (Type: Segmented LPF/HPF/BPF、Cutoff: 対数スケール 20 Hz〜20 kHz、Resonance: 0.5〜20) を追加
+- Envelope のリトリガを soft retrigger 化。`tick()` の NoteOn で `level_ = 0.0` のスナップを止め、`attack_slope = (1.0 - level_) / (attack_sec * sr)` で現在のレベルから 1.0 への傾きを再計算する。Filter 導入で露呈した連打時のプチプチ音 (Sustain/Release 中のリトリガで信号が瞬時に 0 に落ちて Filter が click を励起していた問題) を解消
 - DSP テスト 63 → 69 件 (+6: Filter defaults / clamp / LPF / HPF / BPF / 極値で finite + Synth 統合テスト)
 - iOS ビルド成功、warning なし
 - Envelope → cutoff のモジュレーションルーティングは M5f 以降に持ち越し
