@@ -41,9 +41,11 @@ float Envelope::tick() noexcept {
   const Pending event = pending_.exchange(Pending::None, std::memory_order_relaxed);
   if (event == Pending::NoteOn) {
     stage_ = Stage::Attack;
-    level_ = 0.0;
+    // 現在の level_ から 1.0 まで attack_sec で到達するよう slope を再計算する。
+    // level_ をゼロにリセットすると Sustain/Release 中のリトリガで段差ができ、Filter が click を鳴らす。
     const double attack_sec = attack_sec_.load(std::memory_order_relaxed);
-    attack_slope_ = 1.0 / (attack_sec * sample_rate_);
+    const double remaining = 1.0 - level_;
+    attack_slope_ = remaining > 0.0 ? remaining / (attack_sec * sample_rate_) : 0.0;
   } else if (event == Pending::NoteOff) {
     if (stage_ != Stage::Idle) {
       stage_ = Stage::Release;

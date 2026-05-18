@@ -148,3 +148,23 @@ TEST_CASE("sustain level changes while in Sustain stage are reflected live") {
   env.setSustainLevel(0.2);
   CHECK(env.tick() == doctest::Approx(0.2).epsilon(1e-6));
 }
+
+TEST_CASE("retrigger keeps current level instead of snapping to zero") {
+  moire::Envelope env;
+  env.setSampleRate(48000.0);
+  env.setAttackSeconds(0.01);
+  env.setDecaySeconds(0.001);
+  env.setSustainLevel(0.7);
+  env.setReleaseSeconds(0.5);
+
+  env.noteOn();
+  for (int i = 0; i < 800; ++i) env.tick();
+  REQUIRE(env.stage() == moire::Envelope::Stage::Sustain);
+
+  // Sustain 中にリトリガ。次の tick() で Attack に入るが、level は 0 にスナップせず
+  // 現在の 0.7 から滑らかに 1.0 へ上昇するべき。
+  env.noteOn();
+  const float first_sample = env.tick();
+  CHECK(first_sample >= 0.7f);  // 0 に落ちていない
+  CHECK(env.stage() == moire::Envelope::Stage::Attack);
+}
