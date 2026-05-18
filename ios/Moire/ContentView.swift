@@ -22,6 +22,10 @@ struct ContentView: View {
     @State private var filterEnvSustain: Double = 0.7
     @State private var filterEnvRelease: Double = 0.2
     @State private var filterEnvDepth: Double = 0.0
+    @State private var lfoRate: Double = 1.0
+    @State private var lfoWaveform: Int = 0
+    @State private var lfoDepth: Double = 0.0
+    @State private var lfoDestination: Int = 0
 
     private let pianoNotes: [(label: String, midi: UInt8)] = [
         ("C4", 60), ("D4", 62), ("E4", 64), ("F4", 65),
@@ -187,6 +191,9 @@ struct ContentView: View {
                 GroupBox(label: Text("Filter Env")) {
                     filterEnvContent
                 }
+                GroupBox(label: Text("LFO")) {
+                    lfoContent
+                }
             }
             .padding(.horizontal)
 
@@ -299,6 +306,51 @@ struct ContentView: View {
                     .frame(width: 70, alignment: .trailing)
             }
             .onChange(of: filterEnvDepth) { _, v in engine.setFilterEnvDepth(v) }
+        }
+    }
+
+    private var lfoContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Waveform", selection: $lfoWaveform) {
+                Text("Sine").tag(0)
+                Text("Tri").tag(1)
+                Text("Sqr").tag(2)
+                Text("Saw").tag(3)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: lfoWaveform) { _, v in engine.setLfoWaveform(v) }
+
+            Picker("Destination", selection: $lfoDestination) {
+                Text("None").tag(0)
+                Text("Pitch").tag(1)
+                Text("Cutoff").tag(2)
+                Text("Volume").tag(3)
+                Text("Frame").tag(4)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: lfoDestination) { _, v in engine.setLfoDestination(v) }
+
+            HStack {
+                Text("Rate")
+                    .font(.caption.monospaced())
+                    .frame(width: 50, alignment: .leading)
+                Slider(value: $lfoRate, in: 0.01...30.0)
+                Text(String(format: "%.2f Hz", lfoRate))
+                    .font(.caption.monospaced())
+                    .frame(width: 70, alignment: .trailing)
+            }
+            .onChange(of: lfoRate) { _, v in engine.setLfoRate(v) }
+
+            HStack {
+                Text("Depth")
+                    .font(.caption.monospaced())
+                    .frame(width: 50, alignment: .leading)
+                Slider(value: $lfoDepth, in: 0.0...1.0)
+                Text(String(format: "%.2f", lfoDepth))
+                    .font(.caption.monospaced())
+                    .frame(width: 70, alignment: .trailing)
+            }
+            .onChange(of: lfoDepth) { _, v in engine.setLfoDepth(v) }
         }
     }
 
