@@ -70,19 +70,19 @@ description = "Generate ios/Moire.xcodeproj from XcodeGen spec"
 run = "xcodegen generate --spec ios/project.yml --project ios"
 
 [tasks.ios-build]
-description = "Build the Moire iOS app for the iPad Air 11-inch (M4) simulator"
+description = "Build the Moire iOS app for the iPad Pro 11-inch (M5) simulator"
 depends = ["ios-gen"]
 run = """
 set -o pipefail
-xcodebuild -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M4)' build | xcbeautify --quiet --disable-colored-output
+xcodebuild -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)' build | xcbeautify --quiet --disable-colored-output
 """
 
 [tasks.ios-test]
-description = "Run iOS unit tests on the iPad Air 11-inch (M4) simulator"
+description = "Run iOS unit tests on the iPad Pro 11-inch (M5) simulator"
 depends = ["ios-gen"]
 run = """
 set -o pipefail
-xcodebuild test -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M4)' | xcbeautify --quiet --disable-colored-output
+xcodebuild test -project ios/Moire.xcodeproj -scheme Moire -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)' | xcbeautify --quiet --disable-colored-output
 """
 
 [tasks.ios-bsp-config]
@@ -99,7 +99,7 @@ description = "Boot iPad simulator (or reuse a booted one), install Moire, and l
 depends = ["ios-build"]
 run = """
 set -e
-DEVICE_NAME="iPad Air 11-inch (M4)"
+DEVICE_NAME="iPad Pro 11-inch (M5)"
 BUNDLE_ID="com.asonas.moire"
 
 DEVICE_ID=$(xcrun simctl list devices booted -j | python3 -c "
