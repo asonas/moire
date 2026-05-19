@@ -35,6 +35,7 @@ struct ContentView: View {
     @State private var lfoDestination: Int = 0
     @State private var baseOctave: Int = 4
     @State private var heldKeys: [Character: UInt8] = [:]
+    @State private var isSettingsPresented = false
 
     private let pianoNotes: [(label: String, midi: UInt8)] = [
         ("C4", 60), ("D4", 62), ("E4", 64), ("F4", 65),
@@ -48,238 +49,108 @@ struct ContentView: View {
     ]
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-            Text("Moire")
-                .font(.largeTitle)
-                .bold()
+        ZStack {
+            LinearGradient(
+                colors: [Color(.systemBackground), Color(.secondarySystemBackground)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
 
-            VStack(spacing: 4) {
-                if midiManager.sourceNames.isEmpty {
-                    Text("MIDI sources: 0 (no devices)")
+            VStack(spacing: 6) {
+                SynthPanel(
+                    engine: engine,
+                    midiSummary: midiSummary,
+                    lastEvent: lastEvent,
+                    isRunning: engine.isRunning,
+                    showOsc2: osc2Enabled,
+                    onPlay: toggleAudio,
+                    onPanic: panic,
+                    onSettings: { isSettingsPresented = true },
+                    onWavetableChange: applyWavetable,
+                    selectedWavetable: $selectedWavetable,
+                    wavetablePresets: wavetablePresets,
+                    osc1FramePosition: $osc1FramePosition,
+                    osc2FramePosition: $osc2FramePosition,
+                    osc1Detune: $osc1Detune,
+                    osc2Detune: $osc2Detune,
+                    osc1Level: $osc1Level,
+                    osc2Level: $osc2Level,
+                    osc2Enabled: $osc2Enabled,
+                    frameMax: frameMax,
+                    attack: $attack,
+                    decay: $decay,
+                    sustain: $sustain,
+                    release: $release,
+                    filterCutoff: $filterCutoff,
+                    filterResonance: $filterResonance,
+                    filterType: $filterType,
+                    filterEnvAttack: $filterEnvAttack,
+                    filterEnvDecay: $filterEnvDecay,
+                    filterEnvSustain: $filterEnvSustain,
+                    filterEnvRelease: $filterEnvRelease,
+                    filterEnvDepth: $filterEnvDepth,
+                    lfoRate: $lfoRate,
+                    lfoWaveform: $lfoWaveform,
+                    lfoDepth: $lfoDepth,
+                    lfoDestination: $lfoDestination,
+                    unisonCount: $unisonCount,
+                    unisonDetune: $unisonDetune,
+                    unisonSpread: $unisonSpread
+                )
+                .frame(maxHeight: .infinity)
+
+                performanceStrip
+                    .frame(height: 58)
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("MIDI sources (\(midiManager.sourceCount)): \(midiManager.sourceNames.joined(separator: ", "))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                         .lineLimit(2)
                 }
-                Text(lastEvent)
-                    .font(.system(size: 18, weight: .medium, design: .monospaced))
             }
+            .padding(10)
+        }
+        .background(
+            HardwareKeyboardCapture(
+                onKeyDown: { handleKeyDown($0) },
+                onKeyUp: { handleKeyUp($0) }
+            )
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+        )
+        .sheet(isPresented: $isSettingsPresented) {
+            SettingsView(
+                midiManager: midiManager,
+                isRunning: engine.isRunning,
+                lastEvent: lastEvent,
+                baseOctave: $baseOctave,
+                onPanic: panic
+            )
+        }
+        .onAppear(perform: startApp)
+        .onDisappear {
+            midiManager.stop()
+            engine.stop()
+        }
+    }
 
-            ScopePollingContainer(engine: engine, showOsc2: osc2Enabled)
-                .padding(.horizontal)
+    private var midiSummary: String {
+        if midiManager.sourceNames.isEmpty {
+            return "MIDI: no devices"
+        }
+        return "MIDI: \(midiManager.sourceNames.joined(separator: ", "))"
+    }
 
-            VStack(spacing: 8) {
-                Picker("Wavetable", selection: $selectedWavetable) {
-                    ForEach(wavetablePresets, id: \.self) { name in
-                        Text(name).tag(name)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: selectedWavetable) { _, new in
-                    applyWavetable(new)
-                }
+    private var performanceStrip: some View {
+        HStack(spacing: 10) {
+            Text("C\(baseOctave)")
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .frame(width: 36)
 
-            }
-            .padding(.horizontal)
-
-            let columns = [
-                GridItem(.flexible(), spacing: 16),
-                GridItem(.flexible(), spacing: 16),
-            ]
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                GroupBox(label: Text("ADSR")) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("A").font(.caption.monospaced()).frame(width: 16)
-                            Slider(value: $attack, in: 0.001...2.0)
-                            Text(String(format: "%.3fs", attack))
-                                .font(.caption.monospaced())
-                                .frame(width: 70, alignment: .trailing)
-                        }
-                        HStack {
-                            Text("D").font(.caption.monospaced()).frame(width: 16)
-                            Slider(value: $decay, in: 0.001...2.0)
-                            Text(String(format: "%.3fs", decay))
-                                .font(.caption.monospaced())
-                                .frame(width: 70, alignment: .trailing)
-                        }
-                        HStack {
-                            Text("S").font(.caption.monospaced()).frame(width: 16)
-                            Slider(value: $sustain, in: 0.0...1.0)
-                            Text(String(format: "%.2f", sustain))
-                                .font(.caption.monospaced())
-                                .frame(width: 70, alignment: .trailing)
-                        }
-                        HStack {
-                            Text("R").font(.caption.monospaced()).frame(width: 16)
-                            Slider(value: $release, in: 0.001...3.0)
-                            Text(String(format: "%.3fs", release))
-                                .font(.caption.monospaced())
-                                .frame(width: 70, alignment: .trailing)
-                        }
-                    }
-                }
-                .onChange(of: attack) { _, newValue in engine.setAttack(seconds: newValue) }
-                .onChange(of: decay) { _, newValue in engine.setDecay(seconds: newValue) }
-                .onChange(of: sustain) { _, newValue in engine.setSustain(level: newValue) }
-                .onChange(of: release) { _, newValue in engine.setRelease(seconds: newValue) }
-
-                GroupBox(label: Text("Filter")) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Picker("Type", selection: $filterType) {
-                            Text("LPF").tag(0)
-                            Text("HPF").tag(1)
-                            Text("BPF").tag(2)
-                        }
-                        .pickerStyle(.segmented)
-                        .onChange(of: filterType) { _, newValue in
-                            engine.setFilterType(newValue)
-                        }
-
-                        HStack {
-                            Text("Cutoff").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                            Slider(value: Binding(
-                                get: { cutoffHzToSlider(filterCutoff) },
-                                set: { filterCutoff = cutoffSliderToHz($0) }
-                            ), in: 0...1)
-                            Text(filterCutoff >= 1000 ? "\(Int(filterCutoff / 1000)) kHz" : "\(Int(filterCutoff)) Hz")
-                                .font(.caption.monospaced())
-                                .frame(width: 70, alignment: .trailing)
-                        }
-                        .onChange(of: filterCutoff) { _, newValue in
-                            engine.setFilterCutoff(newValue)
-                        }
-
-                        HStack {
-                            Text("Reso").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                            Slider(value: $filterResonance, in: 0.5...20)
-                            Text(String(format: "%.1f", filterResonance))
-                                .font(.caption.monospaced())
-                                .frame(width: 70, alignment: .trailing)
-                        }
-                        .onChange(of: filterResonance) { _, newValue in
-                            engine.setFilterResonance(newValue)
-                        }
-                    }
-                }
-
-                GroupBox(label: Text("Unison")) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("Count").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                            Slider(value: Binding(
-                                get: { Double(unisonCount) },
-                                set: { unisonCount = Int($0) }
-                            ), in: 1...7, step: 1)
-                            Text("\(unisonCount)")
-                                .font(.caption.monospaced())
-                                .frame(width: 70, alignment: .trailing)
-                        }
-                        .onChange(of: unisonCount) { _, newValue in
-                            engine.setUnisonCount(newValue)
-                        }
-                        HStack {
-                            Text("Detune").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                            Slider(value: $unisonDetune, in: 0...100)
-                            Text("\(Int(unisonDetune)) ¢")
-                                .font(.caption.monospaced())
-                                .frame(width: 70, alignment: .trailing)
-                        }
-                        .onChange(of: unisonDetune) { _, newValue in
-                            engine.setUnisonDetuneCents(newValue)
-                        }
-                        HStack {
-                            Text("Spread")
-                                .font(.caption.monospaced())
-                                .frame(width: 50, alignment: .leading)
-                            Slider(value: $unisonSpread, in: 0.0...1.0)
-                            Text(String(format: "%.2f", unisonSpread))
-                                .font(.caption.monospaced())
-                                .frame(width: 70, alignment: .trailing)
-                        }
-                        .onChange(of: unisonSpread) { _, v in engine.setUnisonSpread(v) }
-                    }
-                }
-
-                GroupBox(label: Text("Filter Env")) {
-                    filterEnvContent
-                }
-                GroupBox(label: Text("LFO")) {
-                    lfoContent
-                }
-                GroupBox(label: Text("Oscillators")) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        // Osc 1 section
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Osc 1").font(.caption.bold())
-                            HStack {
-                                Text("Detune").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                                Slider(value: $osc1Detune, in: -24.0...24.0)
-                                Text(String(format: "%+.1f st", osc1Detune)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
-                            }
-                            .onChange(of: osc1Detune) { _, v in engine.setOsc1Detune(v) }
-                            HStack {
-                                Text("Level").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                                Slider(value: $osc1Level, in: 0.0...1.0)
-                                Text(String(format: "%.2f", osc1Level)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
-                            }
-                            .onChange(of: osc1Level) { _, v in engine.setOsc1Level(v) }
-                            HStack {
-                                Text("Frame").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                                Slider(value: $osc1FramePosition, in: 0.0...max(0.001, frameMax))
-                                    .disabled(frameMax <= 0)
-                                Text(String(format: "%.2f / %.0f", osc1FramePosition, frameMax)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
-                            }
-                            .onChange(of: osc1FramePosition) { _, v in engine.setOsc1FramePosition(v) }
-                        }
-
-                        Divider()
-
-                        // Osc 2 section
-                        VStack(alignment: .leading, spacing: 4) {
-                            Toggle("Osc 2", isOn: $osc2Enabled).font(.caption.bold())
-                                .onChange(of: osc2Enabled) { _, v in engine.setOsc2Enabled(v) }
-                            HStack {
-                                Text("Detune").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                                Slider(value: $osc2Detune, in: -24.0...24.0).disabled(!osc2Enabled)
-                                Text(String(format: "%+.1f st", osc2Detune)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
-                            }
-                            .onChange(of: osc2Detune) { _, v in engine.setOsc2Detune(v) }
-                            HStack {
-                                Text("Level").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                                Slider(value: $osc2Level, in: 0.0...1.0).disabled(!osc2Enabled)
-                                Text(String(format: "%.2f", osc2Level)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
-                            }
-                            .onChange(of: osc2Level) { _, v in engine.setOsc2Level(v) }
-                            HStack {
-                                Text("Frame").font(.caption.monospaced()).frame(width: 50, alignment: .leading)
-                                Slider(value: $osc2FramePosition, in: 0.0...max(0.001, frameMax))
-                                    .disabled(!osc2Enabled || frameMax <= 0)
-                                Text(String(format: "%.2f / %.0f", osc2FramePosition, frameMax)).font(.caption.monospaced()).frame(width: 70, alignment: .trailing)
-                            }
-                            .onChange(of: osc2FramePosition) { _, v in engine.setOsc2FramePosition(v) }
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal)
-
-            VStack(spacing: 4) {
-                Text("Hardware keyboard: a s d f g h j k = white / w e t y u = black / z x = octave -+")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Text("Base octave: C\(baseOctave)")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal)
-
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 ForEach(pianoNotes, id: \.midi) { note in
                     PianoKey(
                         label: note.label,
@@ -295,53 +166,60 @@ struct ContentView: View {
                     )
                 }
             }
-            .padding(.horizontal)
 
-            Button("Panic (all notes off)") {
-                engine.allNotesOff()
-                lastEvent = "ALL OFF"
-            }
-            .buttonStyle(.bordered)
+            Text(lastEvent)
+                .font(.caption2.monospaced())
+                .lineLimit(1)
 
-            if let errorMessage {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
-                    .font(.caption)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-            }
+            Spacer(minLength: 6)
+
+            Text("a s d f g h j k / z x")
+                .font(.caption2.monospaced())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
-        .padding()
-        .background(
-            HardwareKeyboardCapture(
-                onKeyDown: { handleKeyDown($0) },
-                onKeyUp: { handleKeyUp($0) }
-            )
-            .frame(width: 0, height: 0)
-            .allowsHitTesting(false)
-        )
-        .onAppear {
-            do {
-                try engine.start()
-            } catch {
-                errorMessage = "Failed to start audio: \(error.localizedDescription)"
-            }
-            midiManager.onNoteOn = { midi, velocity in
-                engine.noteOn(midi: midi, velocity: velocity)
-                lastEvent = "MIDI ON  \(midi) v\(velocity)"
-            }
-            midiManager.onNoteOff = { midi in
-                engine.noteOff(midi: midi)
-                lastEvent = "MIDI OFF \(midi)"
-            }
-            midiManager.start()
-            applyWavetable(selectedWavetable)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(Color(.secondarySystemBackground).opacity(0.86))
+        .clipShape(RoundedRectangle(cornerRadius: 13))
+    }
+
+    private func startApp() {
+        do {
+            try engine.start()
+        } catch {
+            errorMessage = "Failed to start audio: \(error.localizedDescription)"
         }
-        .onDisappear {
-            midiManager.stop()
+        midiManager.onNoteOn = { midi, velocity in
+            engine.noteOn(midi: midi, velocity: velocity)
+            lastEvent = "MIDI ON  \(midi) v\(velocity)"
+        }
+        midiManager.onNoteOff = { midi in
+            engine.noteOff(midi: midi)
+            lastEvent = "MIDI OFF \(midi)"
+        }
+        midiManager.start()
+        applyWavetable(selectedWavetable)
+    }
+
+    private func toggleAudio() {
+        if engine.isRunning {
             engine.stop()
+            lastEvent = "STOP"
+            return
         }
+        do {
+            try engine.start()
+            lastEvent = "START"
+        } catch {
+            errorMessage = "Failed to start audio: \(error.localizedDescription)"
         }
+    }
+
+    private func panic() {
+        engine.allNotesOff()
+        releaseAllHeldKeys()
+        lastEvent = "ALL OFF"
     }
 
     private func handleKeyDown(_ characters: String) {
@@ -383,115 +261,6 @@ struct ContentView: View {
         heldKeys.removeAll()
     }
 
-    private var filterEnvContent: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("Attack")
-                    .font(.caption.monospaced())
-                    .frame(width: 50, alignment: .leading)
-                Slider(value: $filterEnvAttack, in: 0.001...2.0)
-                Text(String(format: "%.3fs", filterEnvAttack))
-                    .font(.caption.monospaced())
-                    .frame(width: 70, alignment: .trailing)
-            }
-            .onChange(of: filterEnvAttack) { _, v in engine.setFilterEnvAttack(v) }
-            HStack {
-                Text("Decay")
-                    .font(.caption.monospaced())
-                    .frame(width: 50, alignment: .leading)
-                Slider(value: $filterEnvDecay, in: 0.001...2.0)
-                Text(String(format: "%.3fs", filterEnvDecay))
-                    .font(.caption.monospaced())
-                    .frame(width: 70, alignment: .trailing)
-            }
-            .onChange(of: filterEnvDecay) { _, v in engine.setFilterEnvDecay(v) }
-            HStack {
-                Text("Sustain")
-                    .font(.caption.monospaced())
-                    .frame(width: 50, alignment: .leading)
-                Slider(value: $filterEnvSustain, in: 0.0...1.0)
-                Text(String(format: "%.2f", filterEnvSustain))
-                    .font(.caption.monospaced())
-                    .frame(width: 70, alignment: .trailing)
-            }
-            .onChange(of: filterEnvSustain) { _, v in engine.setFilterEnvSustain(v) }
-            HStack {
-                Text("Release")
-                    .font(.caption.monospaced())
-                    .frame(width: 50, alignment: .leading)
-                Slider(value: $filterEnvRelease, in: 0.001...3.0)
-                Text(String(format: "%.3fs", filterEnvRelease))
-                    .font(.caption.monospaced())
-                    .frame(width: 70, alignment: .trailing)
-            }
-            .onChange(of: filterEnvRelease) { _, v in engine.setFilterEnvRelease(v) }
-            HStack {
-                Text("Depth")
-                    .font(.caption.monospaced())
-                    .frame(width: 50, alignment: .leading)
-                Slider(value: $filterEnvDepth, in: -1.0...1.0)
-                Text(String(format: "%+.2f", filterEnvDepth))
-                    .font(.caption.monospaced())
-                    .frame(width: 70, alignment: .trailing)
-            }
-            .onChange(of: filterEnvDepth) { _, v in engine.setFilterEnvDepth(v) }
-        }
-    }
-
-    private var lfoContent: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Picker("Waveform", selection: $lfoWaveform) {
-                Text("Sine").tag(0)
-                Text("Tri").tag(1)
-                Text("Sqr").tag(2)
-                Text("Saw").tag(3)
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: lfoWaveform) { _, v in engine.setLfoWaveform(v) }
-
-            Picker("Destination", selection: $lfoDestination) {
-                Text("None").tag(0)
-                Text("Pitch").tag(1)
-                Text("Cutoff").tag(2)
-                Text("Volume").tag(3)
-                Text("Frame").tag(4)
-                Text("Pan").tag(5)
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: lfoDestination) { _, v in engine.setLfoDestination(v) }
-
-            HStack {
-                Text("Rate")
-                    .font(.caption.monospaced())
-                    .frame(width: 50, alignment: .leading)
-                Slider(value: $lfoRate, in: 0.01...30.0)
-                Text(String(format: "%.2f Hz", lfoRate))
-                    .font(.caption.monospaced())
-                    .frame(width: 70, alignment: .trailing)
-            }
-            .onChange(of: lfoRate) { _, v in engine.setLfoRate(v) }
-
-            HStack {
-                Text("Depth")
-                    .font(.caption.monospaced())
-                    .frame(width: 50, alignment: .leading)
-                Slider(value: $lfoDepth, in: 0.0...1.0)
-                Text(String(format: "%.2f", lfoDepth))
-                    .font(.caption.monospaced())
-                    .frame(width: 70, alignment: .trailing)
-            }
-            .onChange(of: lfoDepth) { _, v in engine.setLfoDepth(v) }
-        }
-    }
-
-    private func cutoffSliderToHz(_ v: Double) -> Double {
-        return 20.0 * pow(1000.0, v)  // 20Hz -> 20kHz (log scale)
-    }
-
-    private func cutoffHzToSlider(_ hz: Double) -> Double {
-        return log(hz / 20.0) / log(1000.0)
-    }
-
     private func applyWavetable(_ name: String) {
         if name == "(internal sine)" {
             // 内蔵サイン波: kernel は init 状態 (num_frames=1) に戻せない (load API しかない)。
@@ -529,7 +298,7 @@ struct PianoKey: View {
     var body: some View {
         Text(label)
             .font(.system(size: 14, weight: .medium, design: .monospaced))
-            .frame(width: 44, height: 120)
+            .frame(width: 34, height: 44)
             .background(isPressed ? Color.accentColor : Color(.systemGray6))
             .foregroundStyle(isPressed ? .white : .primary)
             .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -548,20 +317,6 @@ struct PianoKey: View {
                         }
                     }
             )
-    }
-}
-
-private struct ScopePollingContainer: View {
-    let engine: AudioEngine
-    let showOsc2: Bool
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { _ in
-            WaveformVisualizerView(
-                snapshot: engine.copyScopeSnapshot(),
-                showOsc2: showOsc2
-            )
-        }
     }
 }
 

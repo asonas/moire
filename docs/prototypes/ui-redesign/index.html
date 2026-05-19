@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Moire iPad Dense UI Prototype</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="stage">
+      <section class="ipad-frame">
+        <header class="top-bar">
+          <div class="brand">
+            <span class="brand-mark"></span>
+            <div>
+              <h1>Moire</h1>
+              <p>WT Synth</p>
+            </div>
+          </div>
+          <label class="preset">
+            Preset
+            <select><option>Init Wavetable</option><option>Wide Saw Pad</option></select>
+          </label>
+          <label class="preset">
+            Wavetable
+            <select><option>sine_to_saw</option><option>saw_to_square</option></select>
+          </label>
+          <div class="status">
+            <span>MIDI: OXI One</span>
+            <span>Last: MIDI ON 60 v100</span>
+          </div>
+          <button class="primary">Run</button>
+          <button>Panic</button>
+          <button id="settingsButton">Settings</button>
+        </header>
+
+        <section class="upper-row">
+          <section class="panel osc-panel">
+            <div class="panel-title"><h2>Oscillators</h2><span>2x WT</span></div>
+            <div class="osc-strip">
+              <div class="osc-header"><strong>Osc 1</strong><select><option>sine_to_saw</option></select></div>
+              <div class="knob-row">
+                <div class="knob" data-label="Level" data-min="0" data-max="1" data-value="1"></div>
+                <div class="knob" data-label="Detune" data-min="-24" data-max="24" data-value="0" data-unit=" st"></div>
+                <div class="knob" data-label="Frame" data-min="0" data-max="15" data-value="3"></div>
+              </div>
+            </div>
+            <div class="osc-strip">
+              <div class="osc-header"><strong>Osc 2</strong><label><input type="checkbox" checked /> On</label></div>
+              <div class="knob-row">
+                <div class="knob" data-label="Level" data-min="0" data-max="1" data-value="0.42"></div>
+                <div class="knob" data-label="Detune" data-min="-24" data-max="24" data-value="12" data-unit=" st"></div>
+                <div class="knob" data-label="Frame" data-min="0" data-max="15" data-value="5"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel scope-panel">
+            <div class="panel-title">
+              <h2>Scope</h2>
+              <span>Always visible</span>
+            </div>
+            <div class="scope-grid">
+              <figure><figcaption>Out L</figcaption><canvas class="scope-canvas" width="260" height="118" data-phase="0"></canvas></figure>
+              <figure><figcaption>Out R</figcaption><canvas class="scope-canvas" width="260" height="118" data-phase="0.7"></canvas></figure>
+              <figure><figcaption>Osc 1</figcaption><canvas class="scope-canvas" width="260" height="118" data-phase="1.4"></canvas></figure>
+              <figure><figcaption>Osc 2</figcaption><canvas class="scope-canvas" width="260" height="118" data-phase="2.1"></canvas></figure>
+            </div>
+          </section>
+
+          <section class="panel filter-panel">
+            <div class="panel-title"><h2>Filter</h2><span>TPT SVF</span></div>
+            <div class="segmented full"><button class="active">LPF</button><button>HPF</button><button>BPF</button></div>
+            <div class="filter-knobs">
+              <div class="knob large" data-label="Cutoff" data-min="20" data-max="20000" data-value="7600" data-unit=" Hz"></div>
+              <div class="knob" data-label="Reso" data-min="0.5" data-max="20" data-value="0.7"></div>
+              <div class="knob" data-label="Env" data-min="-1" data-max="1" data-value="0.35"></div>
+            </div>
+          </section>
+        </section>
+
+        <section class="lower-row">
+          <section class="panel env-panel">
+            <div class="panel-title"><h2>Amp Env</h2><span>ADSR</span></div>
+            <svg class="env-curve" viewBox="0 0 220 48"><polyline points="0,46 34,4 80,18 154,18 220,46" /></svg>
+            <div class="knob-row compact">
+              <div class="knob small" data-label="A" data-min="0.001" data-max="2" data-value="0.005" data-unit="s"></div>
+              <div class="knob small" data-label="D" data-min="0.001" data-max="2" data-value="0.1" data-unit="s"></div>
+              <div class="knob small" data-label="S" data-min="0" data-max="1" data-value="0.7"></div>
+              <div class="knob small" data-label="R" data-min="0.001" data-max="3" data-value="0.2" data-unit="s"></div>
+            </div>
+          </section>
+
+          <section class="panel env-panel">
+            <div class="panel-title"><h2>Filter Env</h2><span>ADSR</span></div>
+            <svg class="env-curve" viewBox="0 0 220 48"><polyline points="0,46 26,8 76,22 146,22 220,46" /></svg>
+            <div class="knob-row compact">
+              <div class="knob small" data-label="A" data-min="0.001" data-max="2" data-value="0.005" data-unit="s"></div>
+              <div class="knob small" data-label="D" data-min="0.001" data-max="2" data-value="0.1" data-unit="s"></div>
+              <div class="knob small" data-label="S" data-min="0" data-max="1" data-value="0.7"></div>
+              <div class="knob small" data-label="R" data-min="0.001" data-max="3" data-value="0.2" data-unit="s"></div>
+            </div>
+          </section>
+
+          <section class="panel lfo-panel">
+            <div class="panel-title"><h2>LFO</h2><span>Mod</span></div>
+            <div class="icon-buttons"><button class="active">Sine</button><button>Tri</button><button>Saw</button><button>Sqr</button></div>
+            <label class="menu-line">Destination <select><option>Frame</option><option>Cutoff</option><option>Pan</option></select></label>
+            <div class="knob-row compact">
+              <div class="knob small" data-label="Rate" data-min="0.01" data-max="30" data-value="1" data-unit=" Hz"></div>
+              <div class="knob small" data-label="Depth" data-min="0" data-max="1" data-value="0.3"></div>
+            </div>
+          </section>
+
+          <section class="panel unison-panel">
+            <div class="panel-title"><h2>Unison</h2><span>Global</span></div>
+            <div class="knob-row">
+              <div class="knob" data-label="Count" data-min="1" data-max="7" data-value="3"></div>
+              <div class="knob" data-label="Detune" data-min="0" data-max="100" data-value="24" data-unit="¢"></div>
+              <div class="knob" data-label="Spread" data-min="0" data-max="1" data-value="0.7"></div>
+            </div>
+            <div class="mini-meter"><span></span><span></span><span></span><span></span></div>
+          </section>
+        </section>
+
+        <footer class="performance">
+          <span>C4</span>
+          <div class="keys"><button>C</button><button>D</button><button>E</button><button>F</button><button>G</button><button>A</button><button>B</button><button>C</button></div>
+          <span>a s d f g h j k / z x octave</span>
+        </footer>
+      </section>
+    </main>
+
+    <dialog id="settingsDialog">
+      <form method="dialog">
+        <h2>Settings</h2>
+        <p>MIDI, audio session, diagnostics and full keyboard live here.</p>
+        <button>Close</button>
+      </form>
+    </dialog>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
