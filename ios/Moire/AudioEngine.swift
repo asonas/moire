@@ -197,4 +197,29 @@ final class AudioEngine {
     func setLfoDestination(_ dest: Int) { kernel.setLfoDestination(Int32(dest)) }
 
     var numFrames: Int { Int(kernel.numFrames) }
+
+    /// 最新の scope スナップショットを kernel からコピーする (main thread)。
+    func copyScopeSnapshot() -> ScopeSnapshot {
+        let sampleCount = ScopeSnapshot.bufferSize
+        var outL = [Float](repeating: 0, count: sampleCount)
+        var outR = [Float](repeating: 0, count: sampleCount)
+        var osc1 = [Float](repeating: 0, count: sampleCount)
+        var osc2 = [Float](repeating: 0, count: sampleCount)
+        let copyCount = UInt(sampleCount)
+
+        outL.withUnsafeMutableBufferPointer { ptr in
+            _ = kernel.copyScopeSamples(trace: .outL, into: ptr.baseAddress!, count: copyCount)
+        }
+        outR.withUnsafeMutableBufferPointer { ptr in
+            _ = kernel.copyScopeSamples(trace: .outR, into: ptr.baseAddress!, count: copyCount)
+        }
+        osc1.withUnsafeMutableBufferPointer { ptr in
+            _ = kernel.copyScopeSamples(trace: .osc1, into: ptr.baseAddress!, count: copyCount)
+        }
+        osc2.withUnsafeMutableBufferPointer { ptr in
+            _ = kernel.copyScopeSamples(trace: .osc2, into: ptr.baseAddress!, count: copyCount)
+        }
+
+        return ScopeSnapshot(outL: outL, outR: outR, osc1: osc1, osc2: osc2)
+    }
 }

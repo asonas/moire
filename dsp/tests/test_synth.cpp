@@ -820,3 +820,64 @@ TEST_CASE("Osc 2 disabled silences second oscillator") {
   CHECK(crossings < 110);
   CHECK(crossings > 70);
 }
+
+TEST_CASE("Synth scope osc1 trace is non-zero while note plays") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  std::vector<float> outL(1024), outR(1024);
+  synth.renderFrames(1024, outL.data(), outR.data());
+
+  std::vector<float> osc1(moire::ScopeCapture::kBufferSize);
+  CHECK(synth.copyScopeSamples(moire::ScopeTraceId::Osc1, osc1));
+
+  float peak = 0.0f;
+  for (float v : osc1) peak = std::max(peak, std::fabs(v));
+  CHECK(peak > 0.01f);
+}
+
+TEST_CASE("Synth scope osc2 trace is zero when osc2 disabled") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  synth.setOsc2Enabled(false);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  std::vector<float> outL(1024), outR(1024);
+  synth.renderFrames(1024, outL.data(), outR.data());
+
+  std::vector<float> osc2(moire::ScopeCapture::kBufferSize);
+  CHECK(synth.copyScopeSamples(moire::ScopeTraceId::Osc2, osc2));
+  for (float v : osc2) {
+    CHECK(v == doctest::Approx(0.0f));
+  }
+}
+
+TEST_CASE("Synth scope output traces match rendered stereo bus") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setAttack(0.0001);
+  synth.setRelease(1.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.noteOn(69, 100);
+
+  std::vector<float> outL(512), outR(512);
+  synth.renderFrames(512, outL.data(), outR.data());
+
+  std::vector<float> scopeL(moire::ScopeCapture::kBufferSize);
+  std::vector<float> scopeR(moire::ScopeCapture::kBufferSize);
+  CHECK(synth.copyScopeSamples(moire::ScopeTraceId::OutL, scopeL));
+  CHECK(synth.copyScopeSamples(moire::ScopeTraceId::OutR, scopeR));
+
+  CHECK(scopeL.back() == doctest::Approx(outL.back()).epsilon(1e-5f));
+  CHECK(scopeR.back() == doctest::Approx(outR.back()).epsilon(1e-5f));
+}

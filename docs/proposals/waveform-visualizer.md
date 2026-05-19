@@ -40,4 +40,4 @@ Serum 2 のようにシンセが今鳴らしている波形を視覚的に確認
 
 ## ステータス
 
-proposed
+implemented (feature/waveform-visualizer)

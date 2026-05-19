@@ -22,6 +22,7 @@ add_executable(moire_tests
   test_soft_clip.cpp
   test_filter.cpp
   test_lfo.cpp
+  test_scope_capture.cpp
 )
 target_link_libraries(moire_tests PRIVATE moire_dsp doctest::doctest)
 target_compile_options(moire_tests PRIVATE -Wall -Wextra -Wpedantic)

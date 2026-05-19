@@ -2,6 +2,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+typedef NS_ENUM(NSInteger, MoireScopeTrace) {
+    MoireScopeTraceOutL = 0,
+    MoireScopeTraceOutR = 1,
+    MoireScopeTraceOsc1 = 2,
+    MoireScopeTraceOsc2 = 3,
+};
+
 /// moire::Synth (24 voice polyphonic with unison support) を内包する Obj-C++ ブリッジ。
 /// Swift から見える API は init / noteOn / noteOff / allNotesOff / setGain /
 /// loadWavetableFromFile / setOsc1FramePosition / setOsc2FramePosition / numFrames / renderFrames:intoLeft:right:。
@@ -73,6 +80,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setLfoWaveform:(int)waveform NS_SWIFT_NAME(setLfoWaveform(_:));
 - (void)setLfoDepth:(double)depth NS_SWIFT_NAME(setLfoDepth(_:));
 - (void)setLfoDestination:(int)dest NS_SWIFT_NAME(setLfoDestination(_:));
+
+/// Scope 用サンプルバッファをコピーする。count は 1...512。成功時はコピーしたサンプル数を返す。
+- (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
+                            intoBuffer:(float *)buffer
+                                 count:(NSUInteger)count
+    NS_SWIFT_NAME(copyScopeSamples(trace:into:count:));
 
 @end
 

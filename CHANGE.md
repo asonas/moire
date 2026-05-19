@@ -2,6 +2,21 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## M6: Waveform Visualizer (Output L/R + per-osc scope)
+
+- 2026-05-19 on `feature/waveform-visualizer`
+- 提案: [docs/proposals/waveform-visualizer.md](docs/proposals/waveform-visualizer.md)
+
+変更点:
+
+- 新規 `moire::ScopeCapture` (512 サンプル × 4 トレース、ダブルバッファ publish、RT push + main copy)
+- `Synth::renderFrames` で Osc1 / Osc2 (voice 合算、envelope 前) と OutL / OutR (soft_clip 後) をタップ
+- `MoireDSPKernel` に `MoireScopeTrace` enum と `copyScopeSamples(trace:into:count:)` を追加
+- SwiftUI: `ScopeView` / `WaveformVisualizerView` / `ScopePollingContainer` (30 fps TimelineView)
+- `ContentView` 上部に scope パネルを配置。Osc2 は `osc2Enabled` 時のみ表示
+- DSP テスト +3 (scope capture + synth integration)、iOS テスト +1 (`testScopeOsc1TraceNonZeroAfterNoteOn`)
+- `MoireDSPKernelTests` を stereo API (`renderFrames(_:intoLeft:right:)`) に合わせて更新
+
 ## MIDI ホットプラグ + ソース名表示 (USB-C MIDI 接続体験の改善)
 
 - 2026-05-18 merged from `feature/midi-hotplug`

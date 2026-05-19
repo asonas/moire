@@ -70,6 +70,9 @@ struct ContentView: View {
                     .font(.system(size: 18, weight: .medium, design: .monospaced))
             }
 
+            ScopePollingContainer(engine: engine, showOsc2: osc2Enabled)
+                .padding(.horizontal)
+
             VStack(spacing: 8) {
                 Picker("Wavetable", selection: $selectedWavetable) {
                     ForEach(wavetablePresets, id: \.self) { name in
@@ -545,6 +548,20 @@ struct PianoKey: View {
                         }
                     }
             )
+    }
+}
+
+private struct ScopePollingContainer: View {
+    let engine: AudioEngine
+    let showOsc2: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { _ in
+            WaveformVisualizerView(
+                snapshot: engine.copyScopeSnapshot(),
+                showOsc2: showOsc2
+            )
+        }
     }
 }
 

@@ -9,6 +9,7 @@
 #include "moire/envelope.hpp"
 #include "moire/filter.hpp"
 #include "moire/lfo.hpp"
+#include "moire/scope_capture.hpp"
 #include "moire/wavetable_store.hpp"
 #include "moire/wavetable_voice.hpp"
 
@@ -97,6 +98,8 @@ class Synth {
 
   void renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept;
 
+  bool copyScopeSamples(ScopeTraceId id, std::span<float> dest) const noexcept;
+
  private:
   struct VoiceSlot {
     WavetableVoice voice;   // Osc 1
@@ -145,6 +148,7 @@ class Synth {
   LFO lfo_;
   std::atomic<double> lfo_depth_{0.0};
   std::atomic<LfoDestination> lfo_destination_{LfoDestination::None};
+  ScopeCapture scope_;
 };
 
 }  // namespace moire

@@ -2,11 +2,13 @@
 
 #include <moire/frame_constants.hpp>
 #include <moire/sine_table.hpp>
+#include <moire/scope_capture.hpp>
 #include <moire/synth.hpp>
 #include <moire/wav_io.hpp>
 
 #include <atomic>
 #include <memory>
+#include <span>
 #include <vector>
 
 @implementation MoireDSPKernel {
@@ -127,5 +129,19 @@
 - (void)setLfoWaveform:(int)waveform { _synth->setLfoWaveform(waveform); }
 - (void)setLfoDepth:(double)depth { _synth->setLfoDepth(depth); }
 - (void)setLfoDestination:(int)dest { _synth->setLfoDestination(dest); }
+
+- (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
+                            intoBuffer:(float *)buffer
+                                 count:(NSUInteger)count {
+    if (buffer == nullptr || count == 0 || count > moire::ScopeCapture::kBufferSize) {
+        return 0;
+    }
+    const auto id = static_cast<moire::ScopeTraceId>(trace);
+    std::span<float> dest(buffer, static_cast<std::size_t>(count));
+    if (!_synth->copyScopeSamples(id, dest)) {
+        return 0;
+    }
+    return count;
+}
 
 @end

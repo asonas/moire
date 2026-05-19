@@ -346,15 +346,19 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
 
     float sum_l = 0.0f;
     float sum_r = 0.0f;
+    float osc1_sum = 0.0f;
+    float osc2_sum = 0.0f;
     for (auto& slot : voices_) {
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
       const float filter_env_level = slot.filter_env.tick();
 
       const float sample1 = slot.voice.processSample(store_, osc1_pitch_factor, frame_pos_offset);
+      osc1_sum += sample1 * static_cast<float>(osc1_level) * slot.cluster_gain;
       float mixed = sample1 * static_cast<float>(osc1_level);
       if (osc2_enabled) {
         const float sample2 = slot.voice2.processSample(store_, osc2_pitch_factor, frame_pos_offset);
+        osc2_sum += sample2 * static_cast<float>(osc2_level) * slot.cluster_gain;
         mixed += sample2 * static_cast<float>(osc2_level);
       }
       const float raw = mixed * env_level * slot.cluster_gain * vol_factor;
@@ -381,7 +385,16 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     }
     outL[i] = soft_clip(sum_l);
     outR[i] = soft_clip(sum_r);
+    scope_.push(ScopeTraceId::Osc1, osc1_sum);
+    scope_.push(ScopeTraceId::Osc2, osc2_sum);
+    scope_.push(ScopeTraceId::OutL, outL[i]);
+    scope_.push(ScopeTraceId::OutR, outR[i]);
   }
+  scope_.publish();
+}
+
+bool Synth::copyScopeSamples(ScopeTraceId id, std::span<float> dest) const noexcept {
+  return scope_.copyTrace(id, dest);
 }
 
 }  // namespace moire
