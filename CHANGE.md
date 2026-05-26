@@ -2,6 +2,21 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## ベース系 wavetable プリセット 3 種 (AKWF / CC0)
+
+- 2026-05-24 on `feature/bass-wavetables`
+
+変更点:
+
+- AKWF (Adventure Kid Waveforms, CC0) の `AKWF_ebass` / `AKWF_dbass` 単一サイクル波形を素材に、moire 用の 8 フレーム morphing wavetable を 3 種生成
+  - `thick_bass`: ebass フォルダから spectral centroid の暗→明で 8 枚抽出。両端 10% は除外して耳に痛い超高域と単一サインを避ける
+  - `sub_bass`: ebass フォルダのうち centroid が低い 20% から 8 枚。基音優位でサブ寄り
+  - `growl_bass`: dbass (歪んだベース) フォルダから centroid 順で 8 枚。荒い倍音のグロウル
+- `scripts/fetch_akwf_bass.py`: AKWF-FREE リポジトリから ebass / dbass の WAV を `.cache/akwf/` に冪等に取得 (gitignored)
+- `scripts/generate_wavetables.py` に `load_akwf` / `spectral_centroid` / 3 プリセット生成関数を追加。AKWF の 16-bit 600 sample wav を 2048 sample に wrap-aware linear resample、DC 除去とピーク正規化を行う
+- `wavetables/thick_bass.wav` / `sub_bass.wav` / `growl_bass.wav` を生成、`ios/Moire/ContentView.swift` の `wavetablePresets` に登録 (project.yml の resources フォルダ取り込みで自動同梱)
+- DSP テスト 100% 通過 (既存 wavetable IO のテストでカバー)、iOS 側はビルド検証要 (本マシンに iOS 26.5 SDK 未導入のため)
+
 ## M6: Waveform Visualizer (Output L/R + per-osc scope)
 
 - 2026-05-19 on `feature/waveform-visualizer`

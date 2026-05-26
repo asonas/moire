@@ -44,7 +44,22 @@ SourceKit-LSP に Xcode のビルド設定を渡したい場合は、`mise run i
 
 ### Wavetable プリセット
 
-アプリ起動後に画面上部の Wavetable Picker でプリセット (`sine_to_saw` / `saw_to_square`) を選び、Frame Position スライダーでフレーム間を連続的に補間できる。同梱の wavetable は `wavetables/` 配下の float32 WAV (Serum/Vital 互換、`clm ` チャンク付き) で、`mise run wavetables` で再生成できる。
+アプリ起動後に画面上部の Wavetable Picker でプリセットを選び、Frame Position スライダーでフレーム間を連続的に補間できる。同梱の wavetable は `wavetables/` 配下の float32 WAV (Serum/Vital 互換、`clm ` チャンク付き) で、`mise run wavetables` で再生成できる。
+
+| プリセット | 素材 | 性格 |
+| --- | --- | --- |
+| `sine_to_saw` | 合成 | サイン → 鋸歯への線形モーフ |
+| `saw_to_square` | 合成 (加算) | 鋸歯 → 矩形 |
+| `thick_bass` | AKWF `ebass` | 太いベース、暗→明にモーフ |
+| `sub_bass` | AKWF `ebass` (低 centroid) | 基音優位、サブベース寄り |
+| `growl_bass` | AKWF `dbass` | 歪んだベース、グロウル |
+
+`thick_bass` / `sub_bass` / `growl_bass` の素材は [AKWF (Adventure Kid Waveforms)](https://github.com/KristofferKarlAxelEkstrand/AKWF-FREE) (CC0) を 8 フレーム × 2048 サンプルに再構成したもの。手元で再生成するには:
+
+```bash
+python scripts/fetch_akwf_bass.py .cache/akwf/  # 初回のみ、AKWF を .cache/akwf/ に取得
+mise run wavetables                              # wavetables/*.wav を再生成
+```
 
 ### 実機での MIDI 入力 (任意)
 
