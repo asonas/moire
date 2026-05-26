@@ -45,7 +45,10 @@ struct ContentView: View {
     private let wavetablePresets: [String] = [
         "(internal sine)",
         "sine_to_saw",
-        "saw_to_square"
+        "saw_to_square",
+        "thick_bass",
+        "sub_bass",
+        "growl_bass"
     ]
 
     var body: some View {
