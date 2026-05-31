@@ -187,7 +187,45 @@ void Synth::setLfoWaveform(int waveform) noexcept {
   if (waveform == 1) wf = LFO::Waveform::Triangle;
   else if (waveform == 2) wf = LFO::Waveform::Square;
   else if (waveform == 3) wf = LFO::Waveform::Saw;
+  else if (waveform == 4) wf = LFO::Waveform::Custom;
   lfo_.setWaveform(wf);
+}
+
+void Synth::setLfoCurvePreset(int preset) noexcept {
+  // 組み込みカーブ表。y は [0,1]。
+  switch (preset) {
+    case 1: {  // Up Ramp
+      const float xs[] = {0.0f, 1.0f};
+      const float ys[] = {0.0f, 1.0f};
+      lfo_.setCustomCurve(xs, ys, 2);
+      break;
+    }
+    case 2: {  // Wobble2 (2 dips)
+      const float xs[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
+      const float ys[] = {1.0f, 0.0f, 1.0f, 0.0f, 1.0f};
+      lfo_.setCustomCurve(xs, ys, 5);
+      break;
+    }
+    case 3: {  // Pulse (top half then drop)
+      const float xs[] = {0.0f, 0.5f, 0.5f, 1.0f};
+      const float ys[] = {1.0f, 1.0f, 0.0f, 0.0f};
+      lfo_.setCustomCurve(xs, ys, 4);
+      break;
+    }
+    case 4: {  // Sine-ish
+      const float xs[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
+      const float ys[] = {0.5f, 1.0f, 0.5f, 0.0f, 0.5f};
+      lfo_.setCustomCurve(xs, ys, 5);
+      break;
+    }
+    default: {  // 0: Down Ramp
+      const float xs[] = {0.0f, 1.0f};
+      const float ys[] = {1.0f, 0.0f};
+      lfo_.setCustomCurve(xs, ys, 2);
+      break;
+    }
+  }
+  lfo_.setWaveform(LFO::Waveform::Custom);
 }
 
 void Synth::setLfoDepth(double depth) noexcept {

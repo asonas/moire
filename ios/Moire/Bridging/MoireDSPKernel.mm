@@ -136,6 +136,7 @@
 - (void)setLfoSyncEnabled:(BOOL)enabled { _synth->setLfoSyncEnabled(enabled); }
 - (void)setLfoSyncDivision:(int)division { _synth->setLfoSyncDivision(division); }
 - (void)setLfoPolarity:(int)polarity { _synth->setLfoPolarity(polarity); }
+- (void)setLfoCurvePreset:(int)preset { _synth->setLfoCurvePreset(preset); }
 
 - (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
                             intoBuffer:(float *)buffer

@@ -102,6 +102,31 @@ TEST_CASE("Synth: unipolar polarity changes cutoff-modulated output vs bipolar")
   CHECK(differs);
 }
 
+TEST_CASE("Synth: LFO curve preset changes cutoff-modulated output") {
+  auto render = [](bool customCurve) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterCutoff(800.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoDepth(1.0);
+    synth.setLfoDestination(2);  // Cutoff
+    if (customCurve) synth.setLfoCurvePreset(2);  // Wobble2
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto sineLfo = render(false);
+  const auto custom = render(true);
+  bool differs = false;
+  for (std::size_t i = 0; i < sineLfo.size(); ++i) {
+    if (std::abs(sineLfo[i] - custom[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: default has no active voice and outputs silence") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);

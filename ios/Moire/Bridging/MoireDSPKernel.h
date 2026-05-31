@@ -94,6 +94,10 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 - (void)setLfoSyncDivision:(int)division NS_SWIFT_NAME(setLfoSyncDivision(_:));
 - (void)setLfoPolarity:(int)polarity NS_SWIFT_NAME(setLfoPolarity(_:));
 
+// LFO カスタムカーブのプリセット選択 (main thread)。波形を Custom にする。
+// 0=Down Ramp, 1=Up Ramp, 2=Wobble2, 3=Pulse, 4=Sine-ish。
+- (void)setLfoCurvePreset:(int)preset NS_SWIFT_NAME(setLfoCurvePreset(_:));
+
 /// Scope 用サンプルバッファをコピーする。count は 1...512。成功時はコピーしたサンプル数を返す。
 - (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
                             intoBuffer:(float *)buffer

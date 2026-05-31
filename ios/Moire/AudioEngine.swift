@@ -217,6 +217,9 @@ final class AudioEngine {
     /// LFO polarity (0=bipolar, 1=unipolar)。
     func setLfoPolarity(_ polarity: Int) { kernel.setLfoPolarity(Int32(polarity)) }
 
+    /// LFO カスタムカーブのプリセット (0=Down,1=Up,2=Wobble2,3=Pulse,4=Sine-ish)。波形を Custom にする。
+    func setLfoCurvePreset(_ preset: Int) { kernel.setLfoCurvePreset(Int32(preset)) }
+
     var numFrames: Int { Int(kernel.numFrames) }
 
     /// 最新の scope スナップショットを kernel からコピーする (main thread)。

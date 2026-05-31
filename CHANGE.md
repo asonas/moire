@@ -2,6 +2,23 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## カスタムカーブ LFO (WUB ベース Phase 2-1)
+
+- 2026-05-31 on `feature/lfo-custom-curve`
+- 計画: [docs/superpowers/plans/2026-05-31-moire-lfo-custom-curve.md](docs/superpowers/plans/2026-05-31-moire-lfo-custom-curve.md)
+
+変更点:
+
+- LFO に任意の点列で定義する**カスタムカーブ波形** (`Waveform::Custom`) を追加。ダブステップ・ワブルの手描きカーブ形状を再現できる
+  - 新規純粋関数 `rasterize_lfo_curve` (点列→区分線形 LUT)
+  - LFO は LUT を `ScopeCapture` 同様の**ダブルバッファ + atomic index** で RT セーフに公開。`setCustomCurve(xs,ys,count)` で差し替え
+  - カーブ y は `[0,1]`、tick は `2y-1` で `[-1,1]` を返し既存 depth / polarity と合成
+- `Synth::setLfoCurvePreset(int)` で組み込みカーブ表 (Down Ramp / Up Ramp / Wobble2 / Pulse / Sine-ish) を選び波形を Custom にする。`setLfoWaveform` に 4→Custom を追加
+- 第一版 UI: 波形 Picker に "Custom" を追加し、選択時にカーブプリセット Picker を表示。ドラッグ編集エディタは後続
+- 既定 (Custom 未選択) では現行挙動・既存テスト不変
+- ブリッジ: `MoireDSPKernel` に `setLfoCurvePreset`、`AudioEngine` 経由で露出
+- DSP テスト +9 (rasterize 5、LFO Custom 2、Synth 統合 1、回帰)、iOS テスト +1 (`testLfoCurvePresetChangesOutput`)。DSP 全 green、iOS 全 27 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+
 ## LFO テンポ同期 + polarity トグル (WUB ベース Phase 1-2/1-3)
 
 - 2026-05-31 on `feature/lfo-tempo-sync`

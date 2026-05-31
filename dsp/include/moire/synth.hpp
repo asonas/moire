@@ -73,9 +73,13 @@ class Synth {
 
   // LFO (main thread)
   void setLfoRate(double hz) noexcept;
-  void setLfoWaveform(int waveform) noexcept;  // 0=Sine, 1=Triangle, 2=Square, 3=Saw
+  void setLfoWaveform(int waveform) noexcept;  // 0=Sine, 1=Triangle, 2=Square, 3=Saw, 4=Custom
   void setLfoDepth(double depth) noexcept;     // clamp [0, 1]
   void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition, 5=Pan
+
+  // カスタムカーブのプリセットを選び、LFO 波形を Custom にする (main thread)。
+  // 0=Down Ramp, 1=Up Ramp, 2=Wobble2, 3=Pulse, 4=Sine-ish。
+  void setLfoCurvePreset(int preset) noexcept;
 
   // LFO テンポ同期 (main thread)。sync 有効時は bpm と division から実効レートを算出する。
   // division: 0=1/1, 1=1/2, 2=1/4, 3=1/8, 4=1/16, 5=1/32, 6=1/4T, 7=1/8T, 8=1/16T, 9=1/8D, 10=1/4D。

@@ -9,12 +9,14 @@ struct ModulationPanel: View {
     @Binding var lfoSyncEnabled: Bool
     @Binding var lfoSyncDivision: Int
     @Binding var lfoPolarity: Int
+    @Binding var lfoCurvePreset: Int
     @Binding var tempoBpm: Double
     @Binding var unisonCount: Int
     @Binding var unisonDetune: Double
     @Binding var unisonSpread: Double
 
     private let divisionLabels = ["1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/8D", "1/4D"]
+    private let curvePresetLabels = ["Down", "Up", "Wobble2", "Pulse", "Sine~"]
 
     var body: some View {
         ModulePanel(title: "Mod", subtitle: "LFO / Unison") {
@@ -27,12 +29,16 @@ struct ModulationPanel: View {
             }
         }
         .onChange(of: lfoRate) { _, v in engine.setLfoRate(v) }
-        .onChange(of: lfoWaveform) { _, v in engine.setLfoWaveform(v) }
+        .onChange(of: lfoWaveform) { _, v in
+            // Custom (4) を選んだら現在のカーブプリセットを適用する。
+            if v == 4 { engine.setLfoCurvePreset(lfoCurvePreset) } else { engine.setLfoWaveform(v) }
+        }
         .onChange(of: lfoDepth) { _, v in engine.setLfoDepth(v) }
         .onChange(of: lfoDestination) { _, v in engine.setLfoDestination(v) }
         .onChange(of: lfoSyncEnabled) { _, v in engine.setLfoSyncEnabled(v) }
         .onChange(of: lfoSyncDivision) { _, v in engine.setLfoSyncDivision(v) }
         .onChange(of: lfoPolarity) { _, v in engine.setLfoPolarity(v) }
+        .onChange(of: lfoCurvePreset) { _, v in engine.setLfoCurvePreset(v) }
         .onChange(of: tempoBpm) { _, v in engine.setTempoBpm(v) }
         .onChange(of: unisonCount) { _, v in engine.setUnisonCount(v) }
         .onChange(of: unisonDetune) { _, v in engine.setUnisonDetuneCents(v) }
@@ -50,10 +56,27 @@ struct ModulationPanel: View {
                     Text("Tri").tag(1)
                     Text("Sqr").tag(2)
                     Text("Saw").tag(3)
+                    Text("Custom").tag(4)
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .controlSize(.small)
+            }
+
+            if lfoWaveform == 4 {
+                HStack {
+                    Text("Curve")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                    Picker("Curve", selection: $lfoCurvePreset) {
+                        ForEach(Array(curvePresetLabels.enumerated()), id: \.offset) { idx, label in
+                            Text(label).tag(idx)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .controlSize(.small)
+                }
             }
 
             HStack {
