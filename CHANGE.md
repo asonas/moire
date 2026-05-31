@@ -2,6 +2,21 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## WUB Bass ワンタップパッチ (Serum WUB_Emerge Bass 相当)
+
+- 2026-05-31 on `feature/wub-preset`
+
+変更点:
+
+- 上部バーに **WUB** ボタンを追加。タップすると Serum の `WUB_Emerge Bass` を範とした moire 版ワブルベースのパッチを一括適用する (`ContentView.applyWubPreset`)
+  - 太い `thick_bass` wavetable + osc1 を −1 オクターブ
+  - テンポ同期 (140 BPM, 1/8) のカスタムカーブ LFO (Wobble2) を unipolar で cutoff に効かせ、フィルタを開閉させる
+  - LPF cutoff 500Hz / resonance 5、Asym ディストーション (drive 0.55) でグロウル
+  - 立ち上がりの速いサステイン系エンベロープ
+- これにより Phase 1〜2 で実装した機能 (テンポ同期 LFO / カスタムカーブ / polarity / ディストーション) が 1 つのワブルベース音色として moire 上で鳴らせる
+- DSP テスト +1 (`WUB cutoff-wobble LFO actively shapes the patch output`: LFO→cutoff 有効/無効で出力が大きく変化する統合テスト)。iOS ビルド・全テスト green、シミュレータ起動を確認 (iPad Pro 13-inch M5 / iOS 26.5)
+- 補足: ドラッグ式カーブ編集エディタと汎用プリセット保存/読込は後続
+
 ## カスタムカーブ LFO (WUB ベース Phase 2-1)
 
 - 2026-05-31 on `feature/lfo-custom-curve`

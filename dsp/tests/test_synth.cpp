@@ -127,6 +127,42 @@ TEST_CASE("Synth: LFO curve preset changes cutoff-modulated output") {
   CHECK(differs);
 }
 
+TEST_CASE("Synth: WUB cutoff-wobble LFO actively shapes the patch output") {
+  // 倍音豊富なノコギリ波に LPF をかけた WUB 相当の構成で、LFO を cutoff に効かせた場合と
+  // 効かせない場合 (dest=None) の出力が大きく異なることを確認する (= ワブル LFO が音を動かしている)。
+  auto render = [](int destination) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    std::vector<float> saw(moire::kFrameSize);
+    for (std::size_t i = 0; i < saw.size(); ++i) {
+      saw[i] = 2.0f * static_cast<float>(i) / static_cast<float>(saw.size() - 1) - 1.0f;
+    }
+    synth.loadWavetable(saw, 1);
+    synth.setFilterType(0);  // LPF
+    synth.setFilterCutoff(400.0);
+    synth.setAttack(0.002);
+    synth.setSustain(1.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoDepth(1.0);
+    synth.setLfoPolarity(1);        // unipolar
+    synth.setLfoCurvePreset(2);     // Wobble2 custom curve
+    synth.setLfoDestination(destination);
+    synth.noteOn(48, 110);
+    std::vector<float> buf(24000, 0.0f), bufR(24000, 0.0f);  // 0.5 秒
+    synth.renderFrames(24000, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto wobble = render(2);  // Cutoff
+  const auto noMod = render(0);   // None
+  double meanAbsDiff = 0.0;
+  for (std::size_t i = 0; i < wobble.size(); ++i) {
+    meanAbsDiff += std::abs(wobble[i] - noMod[i]);
+  }
+  meanAbsDiff /= wobble.size();
+  // LFO が cutoff を開閉している分、出力は明確に変化する。
+  CHECK(meanAbsDiff > 0.01);
+}
+
 TEST_CASE("Synth: default has no active voice and outputs silence") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
