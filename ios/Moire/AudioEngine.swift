@@ -205,6 +205,18 @@ final class AudioEngine {
     /// Distortion Mix [0.0, 1.0]。
     func setDistortionMix(_ mix: Double) { kernel.setDistortionMix(mix) }
 
+    /// テンポ BPM [20, 300]。
+    func setTempoBpm(_ bpm: Double) { kernel.setTempoBpm(bpm) }
+
+    /// LFO テンポ同期 ON/OFF。
+    func setLfoSyncEnabled(_ enabled: Bool) { kernel.setLfoSyncEnabled(enabled) }
+
+    /// LFO 同期 division (0=1/1 … 10=1/4D)。
+    func setLfoSyncDivision(_ division: Int) { kernel.setLfoSyncDivision(Int32(division)) }
+
+    /// LFO polarity (0=bipolar, 1=unipolar)。
+    func setLfoPolarity(_ polarity: Int) { kernel.setLfoPolarity(Int32(polarity)) }
+
     var numFrames: Int { Int(kernel.numFrames) }
 
     /// 最新の scope スナップショットを kernel からコピーする (main thread)。

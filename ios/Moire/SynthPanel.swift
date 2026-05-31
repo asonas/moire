@@ -114,6 +114,10 @@ struct SynthPanel: View {
     @Binding var lfoWaveform: Int
     @Binding var lfoDepth: Double
     @Binding var lfoDestination: Int
+    @Binding var lfoSyncEnabled: Bool
+    @Binding var lfoSyncDivision: Int
+    @Binding var lfoPolarity: Int
+    @Binding var tempoBpm: Double
     @Binding var unisonCount: Int
     @Binding var unisonDetune: Double
     @Binding var unisonSpread: Double
@@ -213,6 +217,10 @@ struct SynthPanel: View {
                 lfoWaveform: $lfoWaveform,
                 lfoDepth: $lfoDepth,
                 lfoDestination: $lfoDestination,
+                lfoSyncEnabled: $lfoSyncEnabled,
+                lfoSyncDivision: $lfoSyncDivision,
+                lfoPolarity: $lfoPolarity,
+                tempoBpm: $tempoBpm,
                 unisonCount: $unisonCount,
                 unisonDetune: $unisonDetune,
                 unisonSpread: $unisonSpread
@@ -254,7 +262,7 @@ struct SynthPanel: View {
                 )
                 FilterPanel(engine: engine, filterCutoff: $filterCutoff, filterResonance: $filterResonance, filterType: $filterType, filterEnvDepth: $filterEnvDepth)
                 EnvelopePanel(engine: engine, attack: $attack, decay: $decay, sustain: $sustain, release: $release, filterEnvAttack: $filterEnvAttack, filterEnvDecay: $filterEnvDecay, filterEnvSustain: $filterEnvSustain, filterEnvRelease: $filterEnvRelease)
-                ModulationPanel(engine: engine, lfoRate: $lfoRate, lfoWaveform: $lfoWaveform, lfoDepth: $lfoDepth, lfoDestination: $lfoDestination, unisonCount: $unisonCount, unisonDetune: $unisonDetune, unisonSpread: $unisonSpread)
+                ModulationPanel(engine: engine, lfoRate: $lfoRate, lfoWaveform: $lfoWaveform, lfoDepth: $lfoDepth, lfoDestination: $lfoDestination, lfoSyncEnabled: $lfoSyncEnabled, lfoSyncDivision: $lfoSyncDivision, lfoPolarity: $lfoPolarity, tempoBpm: $tempoBpm, unisonCount: $unisonCount, unisonDetune: $unisonDetune, unisonSpread: $unisonSpread)
                 DistortionPanel(engine: engine, distortionMode: $distortionMode, distortionDrive: $distortionDrive, distortionMix: $distortionMix)
             }
         }

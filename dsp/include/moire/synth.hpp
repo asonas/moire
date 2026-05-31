@@ -16,6 +16,11 @@
 
 namespace moire {
 
+// LFO 値 [-1, 1] を polarity に応じて変換する。unipolar は [0, 1] へ写像。
+inline float apply_lfo_polarity(float value, bool unipolar) noexcept {
+  return unipolar ? (value + 1.0f) * 0.5f : value;
+}
+
 class Synth {
  public:
   static constexpr std::size_t kNumVoices = 24;
@@ -72,6 +77,16 @@ class Synth {
   void setLfoDepth(double depth) noexcept;     // clamp [0, 1]
   void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition, 5=Pan
 
+  // LFO テンポ同期 (main thread)。sync 有効時は bpm と division から実効レートを算出する。
+  // division: 0=1/1, 1=1/2, 2=1/4, 3=1/8, 4=1/16, 5=1/32, 6=1/4T, 7=1/8T, 8=1/16T, 9=1/8D, 10=1/4D。
+  void setTempoBpm(double bpm) noexcept;
+  void setLfoSyncEnabled(bool enabled) noexcept;
+  void setLfoSyncDivision(int division) noexcept;
+  double lfoRateHz() const noexcept;  // Observation (test 用)。実効レート。
+
+  // LFO polarity (main thread)。0=bipolar (既定, [-1,1])、1=unipolar ([0,1])。
+  void setLfoPolarity(int polarity) noexcept;
+
   // Multi-oscillator (main thread)。
   void setOsc1Detune(double semitones) noexcept;
   void setOsc2Detune(double semitones) noexcept;
@@ -127,6 +142,9 @@ class Synth {
 
   VoiceSlot& allocateVoice() noexcept;
 
+  // sync 有効/無効と bpm/division から実効レートを算出し lfo_ に反映する。
+  void updateLfoRate() noexcept;
+
   template <typename F>
   void forEachActiveByNote(int midi, F&& fn) noexcept {
     for (auto& slot : voices_) {
@@ -155,6 +173,11 @@ class Synth {
   LFO lfo_;
   std::atomic<double> lfo_depth_{0.0};
   std::atomic<LfoDestination> lfo_destination_{LfoDestination::None};
+  std::atomic<double> tempo_bpm_{120.0};
+  std::atomic<bool> lfo_sync_enabled_{false};
+  std::atomic<int> lfo_sync_division_{2};  // 1/4
+  std::atomic<double> lfo_free_rate_hz_{1.0};
+  std::atomic<int> lfo_polarity_{0};  // 0=bipolar, 1=unipolar
   Distortion distortion_;
   std::atomic<int> dist_mode_{0};
   std::atomic<double> dist_drive_{0.0};

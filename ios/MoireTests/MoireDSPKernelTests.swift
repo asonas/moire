@@ -61,6 +61,28 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertTrue(differs)
     }
 
+    func testLfoPolarityChangesOutput() {
+        func render(_ polarity: Int) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setFilterCutoff(800.0)
+            kernel.setLfoRate(5.0)
+            kernel.setLfoDepth(1.0)
+            kernel.setLfoDestination(2)  // Cutoff
+            kernel.setLfoPolarity(Int32(polarity))
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let bipolar = render(0)
+        let unipolar = render(1)
+        var differs = false
+        for i in 0..<min(bipolar.count, unipolar.count) where abs(bipolar[i] - unipolar[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
     func testNoteOffStopsOutput() {
         let kernel = MoireDSPKernel(sampleRate: 48000)
         kernel.setGain(1.0)

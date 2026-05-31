@@ -6,9 +6,15 @@ struct ModulationPanel: View {
     @Binding var lfoWaveform: Int
     @Binding var lfoDepth: Double
     @Binding var lfoDestination: Int
+    @Binding var lfoSyncEnabled: Bool
+    @Binding var lfoSyncDivision: Int
+    @Binding var lfoPolarity: Int
+    @Binding var tempoBpm: Double
     @Binding var unisonCount: Int
     @Binding var unisonDetune: Double
     @Binding var unisonSpread: Double
+
+    private let divisionLabels = ["1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/8D", "1/4D"]
 
     var body: some View {
         ModulePanel(title: "Mod", subtitle: "LFO / Unison") {
@@ -24,6 +30,10 @@ struct ModulationPanel: View {
         .onChange(of: lfoWaveform) { _, v in engine.setLfoWaveform(v) }
         .onChange(of: lfoDepth) { _, v in engine.setLfoDepth(v) }
         .onChange(of: lfoDestination) { _, v in engine.setLfoDestination(v) }
+        .onChange(of: lfoSyncEnabled) { _, v in engine.setLfoSyncEnabled(v) }
+        .onChange(of: lfoSyncDivision) { _, v in engine.setLfoSyncDivision(v) }
+        .onChange(of: lfoPolarity) { _, v in engine.setLfoPolarity(v) }
+        .onChange(of: tempoBpm) { _, v in engine.setTempoBpm(v) }
         .onChange(of: unisonCount) { _, v in engine.setUnisonCount(v) }
         .onChange(of: unisonDetune) { _, v in engine.setUnisonDetuneCents(v) }
         .onChange(of: unisonSpread) { _, v in engine.setUnisonSpread(v) }
@@ -63,9 +73,47 @@ struct ModulationPanel: View {
                 .controlSize(.small)
             }
 
+            HStack {
+                Toggle("Sync", isOn: $lfoSyncEnabled)
+                    .toggleStyle(.button)
+                    .controlSize(.small)
+                    .font(.caption2)
+                Spacer()
+                Picker("Polarity", selection: $lfoPolarity) {
+                    Text("Bi").tag(0)
+                    Text("Uni").tag(1)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .controlSize(.small)
+                .frame(width: 84)
+            }
+
+            if lfoSyncEnabled {
+                HStack {
+                    Text("Div")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                    Picker("Division", selection: $lfoSyncDivision) {
+                        ForEach(Array(divisionLabels.enumerated()), id: \.offset) { idx, label in
+                            Text(label).tag(idx)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .controlSize(.small)
+                }
+            }
+
             HStack(spacing: 6) {
-                KnobControl(title: "Rate", value: $lfoRate, range: 0.01...30.0, defaultValue: 1.0, size: 46) {
-                    String(format: "%.2fHz", $0)
+                if lfoSyncEnabled {
+                    KnobControl(title: "BPM", value: $tempoBpm, range: 20.0...300.0, defaultValue: 120.0, size: 46) {
+                        "\(Int($0))"
+                    }
+                } else {
+                    KnobControl(title: "Rate", value: $lfoRate, range: 0.01...30.0, defaultValue: 1.0, size: 46) {
+                        String(format: "%.2fHz", $0)
+                    }
                 }
                 KnobControl(title: "Depth", value: $lfoDepth, range: 0.0...1.0, defaultValue: 0.0, size: 46) {
                     String(format: "%.2f", $0)

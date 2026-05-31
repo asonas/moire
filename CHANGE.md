@@ -2,6 +2,22 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## LFO テンポ同期 + polarity トグル (WUB ベース Phase 1-2/1-3)
+
+- 2026-05-31 on `feature/lfo-tempo-sync`
+- 計画: [docs/superpowers/plans/2026-05-31-moire-lfo-tempo-sync.md](docs/superpowers/plans/2026-05-31-moire-lfo-tempo-sync.md)
+
+変更点:
+
+- LFO に内部 BPM ベースの**テンポ同期レート**を追加。`Synth` が bpm / sync 有効 / division を保持し、実効 Hz を算出して `lfo_.setRateHz` に反映する (`updateLfoRate`)。free-run 時のレートは別途記憶し sync off で復元
+  - division: 1/1, 1/2, 1/4, 1/8, 1/16, 1/32 と triplet (1/4T, 1/8T, 1/16T)、dotted (1/8D, 1/4D)。実効 Hz = `bpm / (60 * beats_per_cycle)`
+- LFO の **polarity トグル** (bipolar 既定 / unipolar) を追加。純粋関数 `apply_lfo_polarity` を `renderFrames` の LFO 値に適用。unipolar は値を `[0,1]` へ写像し変調を片方向に制限
+  - 補足: LFO 出力は元々全波形で `[-1,1]` (bipolar) だったため、追加したのは polarity の選択肢であり bipolar 化ではない
+- 既定 (sync off / bipolar) では現行挙動・既存テストとも完全一致
+- ブリッジ: `MoireDSPKernel` に `setTempoBpm` / `setLfoSyncEnabled` / `setLfoSyncDivision` / `setLfoPolarity` を追加、`AudioEngine` 経由で UI に露出
+- UI: `ModulationPanel` の LFO ブロックに Sync トグル + division Picker + polarity (Bi/Uni) を追加。sync on 時は Rate ノブを BPM ノブに切替
+- DSP テスト +10 (テンポ同期 6、polarity helper 2、polarity 統合 1、observation 経由)、iOS テスト +1 (`testLfoPolarityChangesOutput`)。DSP 全 green、iOS 全 26 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+
 ## Distortion 段 (master、WUB ベース Phase 1-1)
 
 - 2026-05-31 on `feature/distortion`

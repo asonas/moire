@@ -132,6 +132,10 @@
 - (void)setDistortionMode:(int)mode { _synth->setDistortionMode(mode); }
 - (void)setDistortionDrive:(double)drive { _synth->setDistortionDrive(drive); }
 - (void)setDistortionMix:(double)mix { _synth->setDistortionMix(mix); }
+- (void)setTempoBpm:(double)bpm { _synth->setTempoBpm(bpm); }
+- (void)setLfoSyncEnabled:(BOOL)enabled { _synth->setLfoSyncEnabled(enabled); }
+- (void)setLfoSyncDivision:(int)division { _synth->setLfoSyncDivision(division); }
+- (void)setLfoPolarity:(int)polarity { _synth->setLfoPolarity(polarity); }
 
 - (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
                             intoBuffer:(float *)buffer
