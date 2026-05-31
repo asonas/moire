@@ -22,9 +22,9 @@ moire は既に 2 WT オシレータ + ユニゾン、Amp/Filter 独立 ADSR、F
 
 | # | 不足機能 | 重要度 | フェーズ |
 | --- | --- | --- | --- |
-| 1 | ディストーション/ウェーブシェイパ段 | 高 | P1 |
-| 2 | LFO の bipolar モード | 中 | P1 |
-| 3 | LFO のテンポ同期レート | 高 | P1 |
+| 1 | ディストーション/ウェーブシェイパ段 | 高 | P1 (済) |
+| 2 | LFO のテンポ同期レート | 高 | P1 |
+| 3 | LFO の polarity トグル (bipolar/unipolar 切替) | 中 | P1 |
 | 4 | カスタムカーブ LFO (多点描画) | 最重要 | P2 |
 | 5 | mod マトリクス (1 LFO → 複数先) | 高 | P2 |
 | 6 | フィルタのドライブ (非線形) | 中 | P2 |
@@ -32,15 +32,17 @@ moire は既に 2 WT オシレータ + ユニゾン、Amp/Filter 独立 ADSR、F
 | 8 | オシレータ warp (PD/sync/FM) | 低 | P3 |
 | 9 | FX チェーン拡充 (EQ/Comp/Reverb) | 低 | P3 |
 
+補足: LFO の出力は当初「bipolar が不足」と記したが、実装を確認したところ `LFO::tick()` は全波形で `[-1, 1]` を返し、cutoff / pitch / volume への変調はすでに中心から上下に振る bipolar 動作になっていた。したがって不足しているのは「bipolar そのもの」ではなく、bipolar を片方向に制限する **polarity トグル (unipolar 選択肢)** である。
+
 ## フェーズ計画
 
 ### Phase 1 — ワブルの骨格
 
 最小工数で「テンポ同期したワブルベース」が鳴る状態を作る。最初の着手は独立性が高くTDDしやすいディストーション段。
 
-1. **ディストーション段** (master、voice 合算後・soft_clip 前)。詳細プラン: [docs/superpowers/plans/2026-05-31-moire-distortion.md](../superpowers/plans/2026-05-31-moire-distortion.md)
-2. **LFO bipolar モード** (cutoff を中心から上下に振る)
-3. **LFO テンポ同期レート** (内部 BPM + 1/4〜1/16・三連の分数指定)
+1. **ディストーション段** (master、voice 合算後・soft_clip 前)。詳細プラン: [docs/superpowers/plans/2026-05-31-moire-distortion.md](../superpowers/plans/2026-05-31-moire-distortion.md) — 完了
+2. **LFO テンポ同期レート** (内部 BPM + 1/4〜1/16・三連の分数指定)。詳細プラン: [docs/superpowers/plans/2026-05-31-moire-lfo-tempo-sync.md](../superpowers/plans/2026-05-31-moire-lfo-tempo-sync.md)
+3. **LFO polarity トグル** (bipolar 既定 / unipolar 選択。同上プラン)
 
 ### Phase 2 — 表現力
 
