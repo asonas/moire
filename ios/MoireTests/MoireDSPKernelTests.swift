@@ -83,6 +83,28 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertTrue(differs)
     }
 
+    func testLfoCurvePresetChangesOutput() {
+        func render(_ custom: Bool) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setFilterCutoff(800.0)
+            kernel.setLfoRate(5.0)
+            kernel.setLfoDepth(1.0)
+            kernel.setLfoDestination(2)  // Cutoff
+            if custom { kernel.setLfoCurvePreset(2) }  // Wobble2
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let sineLfo = render(false)
+        let custom = render(true)
+        var differs = false
+        for i in 0..<min(sineLfo.count, custom.count) where abs(sineLfo[i] - custom[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
     func testNoteOffStopsOutput() {
         let kernel = MoireDSPKernel(sampleRate: 48000)
         kernel.setGain(1.0)

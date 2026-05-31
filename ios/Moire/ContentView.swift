@@ -36,6 +36,7 @@ struct ContentView: View {
     @State private var lfoSyncEnabled: Bool = false
     @State private var lfoSyncDivision: Int = 2  // 1/4
     @State private var lfoPolarity: Int = 0  // bipolar
+    @State private var lfoCurvePreset: Int = 2  // Wobble2
     @State private var tempoBpm: Double = 120.0
     @State private var distortionMode: Int = 0
     @State private var distortionDrive: Double = 0.0
@@ -107,6 +108,7 @@ struct ContentView: View {
                     lfoSyncEnabled: $lfoSyncEnabled,
                     lfoSyncDivision: $lfoSyncDivision,
                     lfoPolarity: $lfoPolarity,
+                    lfoCurvePreset: $lfoCurvePreset,
                     tempoBpm: $tempoBpm,
                     unisonCount: $unisonCount,
                     unisonDetune: $unisonDetune,

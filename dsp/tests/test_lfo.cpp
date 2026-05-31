@@ -96,3 +96,38 @@ TEST_CASE("LFO reset returns phase to zero") {
   const float first = lfo.tick();
   CHECK(std::abs(first) < 0.001f);
 }
+
+TEST_CASE("LFO Custom rising-ramp curve increases monotonically over a cycle") {
+  moire::LFO lfo;
+  lfo.setSampleRate(256.0);
+  lfo.setRateHz(1.0);  // 1 cycle = 256 samples
+  const float xs[] = {0.0f, 1.0f};
+  const float ys[] = {0.0f, 1.0f};
+  lfo.setCustomCurve(xs, ys, 2);
+  lfo.setWaveform(moire::LFO::Waveform::Custom);
+  lfo.reset();
+  std::vector<float> out;
+  for (int i = 0; i < 256; ++i) out.push_back(lfo.tick());
+  CHECK(out.front() == doctest::Approx(-1.0f).epsilon(0.02f));
+  CHECK(out[128] == doctest::Approx(0.0f).epsilon(0.02f));
+  CHECK(out[200] > out[50]);
+}
+
+TEST_CASE("LFO Custom curve swap is reflected via double buffer") {
+  moire::LFO lfo;
+  lfo.setSampleRate(256.0);
+  lfo.setRateHz(1.0);
+  lfo.setWaveform(moire::LFO::Waveform::Custom);
+  const float rising_x[] = {0.0f, 1.0f};
+  const float rising_y[] = {0.0f, 1.0f};
+  lfo.setCustomCurve(rising_x, rising_y, 2);
+  lfo.reset();
+  const float rising_at0 = lfo.tick();  // y=0 → -1
+  const float falling_x[] = {0.0f, 1.0f};
+  const float falling_y[] = {1.0f, 0.0f};
+  lfo.setCustomCurve(falling_x, falling_y, 2);
+  lfo.reset();
+  const float falling_at0 = lfo.tick();  // y=1 → +1
+  CHECK(rising_at0 == doctest::Approx(-1.0f).epsilon(0.02f));
+  CHECK(falling_at0 == doctest::Approx(1.0f).epsilon(0.02f));
+}

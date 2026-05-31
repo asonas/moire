@@ -1,5 +1,7 @@
 #include "moire/lfo.hpp"
 
+#include "moire/lfo_curve.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -19,6 +21,13 @@ void LFO::setRateHz(double hz) noexcept {
 
 void LFO::setWaveform(Waveform wf) noexcept {
   waveform_.store(wf, std::memory_order_relaxed);
+}
+
+void LFO::setCustomCurve(const float* xs, const float* ys, std::size_t count) noexcept {
+  const std::uint32_t active = curve_index_.load(std::memory_order_relaxed);
+  const std::uint32_t inactive = active ^ 1u;
+  rasterize_lfo_curve(xs, ys, count, curve_lut_[inactive]);
+  curve_index_.store(inactive, std::memory_order_release);
 }
 
 double LFO::rateHz() const noexcept {
@@ -53,6 +62,16 @@ float LFO::tick() noexcept {
     case Waveform::Saw:
       out = static_cast<float>(2.0 * phase_ - 1.0);
       break;
+    case Waveform::Custom: {
+      const auto& lut = curve_lut_[curve_index_.load(std::memory_order_acquire)];
+      const double pos = phase_ * static_cast<double>(kCurveSize);
+      const std::size_t i0 = static_cast<std::size_t>(pos) % kCurveSize;
+      const std::size_t i1 = (i0 + 1) % kCurveSize;
+      const float frac = static_cast<float>(pos - std::floor(pos));
+      const float y = lut[i0] + (lut[i1] - lut[i0]) * frac;
+      out = 2.0f * y - 1.0f;  // [0,1] → [-1,1]
+      break;
+    }
   }
 
   phase_ += rate / sample_rate_;
