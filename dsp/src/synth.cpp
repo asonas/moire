@@ -128,6 +128,57 @@ void Synth::setFilterEnvDepth(double depth) noexcept {
 }
 
 void Synth::setLfoRate(double hz) noexcept {
+  lfo_free_rate_hz_.store(hz, std::memory_order_relaxed);
+  updateLfoRate();
+}
+
+void Synth::setTempoBpm(double bpm) noexcept {
+  tempo_bpm_.store(std::clamp(bpm, 20.0, 300.0), std::memory_order_relaxed);
+  updateLfoRate();
+}
+
+void Synth::setLfoSyncEnabled(bool enabled) noexcept {
+  lfo_sync_enabled_.store(enabled, std::memory_order_relaxed);
+  updateLfoRate();
+}
+
+void Synth::setLfoSyncDivision(int division) noexcept {
+  lfo_sync_division_.store(division, std::memory_order_relaxed);
+  updateLfoRate();
+}
+
+double Synth::lfoRateHz() const noexcept {
+  return lfo_.rateHz();
+}
+
+void Synth::setLfoPolarity(int polarity) noexcept {
+  lfo_polarity_.store(polarity, std::memory_order_relaxed);
+}
+
+void Synth::updateLfoRate() noexcept {
+  if (!lfo_sync_enabled_.load(std::memory_order_relaxed)) {
+    lfo_.setRateHz(lfo_free_rate_hz_.load(std::memory_order_relaxed));
+    return;
+  }
+  // division → 1 サイクルあたりの拍数 (whole note = 4 拍基準。triplet ×2/3、dotted ×1.5)。
+  constexpr double kBeatsPerCycle[] = {
+      4.0,         // 0: 1/1
+      2.0,         // 1: 1/2
+      1.0,         // 2: 1/4
+      0.5,         // 3: 1/8
+      0.25,        // 4: 1/16
+      0.125,       // 5: 1/32
+      1.0 * 2.0 / 3.0,   // 6: 1/4T
+      0.5 * 2.0 / 3.0,   // 7: 1/8T
+      0.25 * 2.0 / 3.0,  // 8: 1/16T
+      0.5 * 1.5,         // 9: 1/8D
+      1.0 * 1.5,         // 10: 1/4D
+  };
+  constexpr int kNumDivisions = static_cast<int>(sizeof(kBeatsPerCycle) / sizeof(kBeatsPerCycle[0]));
+  const int div = std::clamp(lfo_sync_division_.load(std::memory_order_relaxed), 0, kNumDivisions - 1);
+  const double bpm = tempo_bpm_.load(std::memory_order_relaxed);
+  const double beats = kBeatsPerCycle[div];
+  const double hz = bpm / (60.0 * beats);
   lfo_.setRateHz(hz);
 }
 
@@ -310,6 +361,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
   const double filter_env_depth_val = filter_env_depth_.load(std::memory_order_relaxed);
   const double lfo_depth = lfo_depth_.load(std::memory_order_relaxed);
   const LfoDestination lfo_dest = lfo_destination_.load(std::memory_order_relaxed);
+  const bool lfo_unipolar = lfo_polarity_.load(std::memory_order_relaxed) == 1;
   const double osc1_detune = osc1_detune_semitones_.load(std::memory_order_relaxed);
   const double osc2_detune = osc2_detune_semitones_.load(std::memory_order_relaxed);
   const double osc1_level = osc1_level_.load(std::memory_order_relaxed);
@@ -333,7 +385,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
   const double num_frames_d = static_cast<double>(store_.numFrames());
 
   for (std::uint32_t i = 0; i < frameCount; ++i) {
-    const float lfo_value = lfo_.tick();
+    const float lfo_value = apply_lfo_polarity(lfo_.tick(), lfo_unipolar);
     const double lfo_mod = static_cast<double>(lfo_value) * lfo_depth;
 
     double lfo_pitch_factor = 1.0;

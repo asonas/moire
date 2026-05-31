@@ -86,6 +86,14 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 - (void)setDistortionDrive:(double)drive NS_SWIFT_NAME(setDistortionDrive(_:));
 - (void)setDistortionMix:(double)mix NS_SWIFT_NAME(setDistortionMix(_:));
 
+// LFO テンポ同期 / polarity (main thread)。
+// division: 0=1/1, 1=1/2, 2=1/4, 3=1/8, 4=1/16, 5=1/32, 6=1/4T, 7=1/8T, 8=1/16T, 9=1/8D, 10=1/4D。
+// polarity: 0=bipolar, 1=unipolar。
+- (void)setTempoBpm:(double)bpm NS_SWIFT_NAME(setTempoBpm(_:));
+- (void)setLfoSyncEnabled:(BOOL)enabled NS_SWIFT_NAME(setLfoSyncEnabled(_:));
+- (void)setLfoSyncDivision:(int)division NS_SWIFT_NAME(setLfoSyncDivision(_:));
+- (void)setLfoPolarity:(int)polarity NS_SWIFT_NAME(setLfoPolarity(_:));
+
 /// Scope 用サンプルバッファをコピーする。count は 1...512。成功時はコピーしたサンプル数を返す。
 - (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
                             intoBuffer:(float *)buffer

@@ -8,6 +8,100 @@
 #include <thread>
 #include <vector>
 
+TEST_CASE("Synth: LFO free-run rate is reflected when sync is off") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setLfoRate(5.0);
+  CHECK(synth.lfoRateHz() == doctest::Approx(5.0));
+}
+
+TEST_CASE("Synth: LFO sync 1/4 at 120 bpm is 2 Hz") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setTempoBpm(120.0);
+  synth.setLfoSyncDivision(2);  // 1/4
+  synth.setLfoSyncEnabled(true);
+  CHECK(synth.lfoRateHz() == doctest::Approx(2.0));
+}
+
+TEST_CASE("Synth: LFO sync 1/8 at 120 bpm is 4 Hz") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setTempoBpm(120.0);
+  synth.setLfoSyncDivision(3);  // 1/8
+  synth.setLfoSyncEnabled(true);
+  CHECK(synth.lfoRateHz() == doctest::Approx(4.0));
+}
+
+TEST_CASE("Synth: LFO sync 1/8 triplet at 120 bpm is 6 Hz") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setTempoBpm(120.0);
+  synth.setLfoSyncDivision(7);  // 1/8T
+  synth.setLfoSyncEnabled(true);
+  CHECK(synth.lfoRateHz() == doctest::Approx(6.0));
+}
+
+TEST_CASE("Synth: turning sync off restores the free-run rate") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setLfoRate(5.0);
+  synth.setTempoBpm(120.0);
+  synth.setLfoSyncDivision(2);
+  synth.setLfoSyncEnabled(true);
+  CHECK(synth.lfoRateHz() == doctest::Approx(2.0));
+  synth.setLfoSyncEnabled(false);
+  CHECK(synth.lfoRateHz() == doctest::Approx(5.0));
+}
+
+TEST_CASE("Synth: changing bpm while synced updates the rate") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  synth.setLfoSyncDivision(2);  // 1/4
+  synth.setLfoSyncEnabled(true);
+  synth.setTempoBpm(120.0);
+  CHECK(synth.lfoRateHz() == doctest::Approx(2.0));
+  synth.setTempoBpm(60.0);
+  CHECK(synth.lfoRateHz() == doctest::Approx(1.0));
+}
+
+TEST_CASE("apply_lfo_polarity: bipolar passes value through") {
+  CHECK(moire::apply_lfo_polarity(-1.0f, false) == doctest::Approx(-1.0f));
+  CHECK(moire::apply_lfo_polarity(1.0f, false) == doctest::Approx(1.0f));
+  CHECK(moire::apply_lfo_polarity(0.0f, false) == doctest::Approx(0.0f));
+}
+
+TEST_CASE("apply_lfo_polarity: unipolar maps to [0, 1]") {
+  CHECK(moire::apply_lfo_polarity(-1.0f, true) == doctest::Approx(0.0f));
+  CHECK(moire::apply_lfo_polarity(1.0f, true) == doctest::Approx(1.0f));
+  CHECK(moire::apply_lfo_polarity(0.0f, true) == doctest::Approx(0.5f));
+}
+
+TEST_CASE("Synth: unipolar polarity changes cutoff-modulated output vs bipolar") {
+  auto render = [](int polarity) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterCutoff(800.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoDepth(1.0);
+    synth.setLfoDestination(2);  // Cutoff
+    synth.setLfoPolarity(polarity);
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto bipolar = render(0);
+  const auto unipolar = render(1);
+  bool differs = false;
+  for (std::size_t i = 0; i < bipolar.size(); ++i) {
+    if (std::abs(bipolar[i] - unipolar[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: default has no active voice and outputs silence") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
