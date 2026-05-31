@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <span>
 
+#include "moire/distortion.hpp"
 #include "moire/envelope.hpp"
 #include "moire/filter.hpp"
 #include "moire/lfo.hpp"
@@ -49,6 +50,12 @@ class Synth {
 
   // Filter envelope の cutoff へのモジュレーション深さ [-1, +1]。±4 octave。
   void setFilterEnvDepth(double depth) noexcept;
+
+  // Distortion (master 段、main thread)。soft_clip 前に適用。
+  // mode: 0=None(bypass), 1=Soft, 2=Asym, 3=Hard。drive/mix は [0, 1]。
+  void setDistortionMode(int mode) noexcept;
+  void setDistortionDrive(double drive) noexcept;
+  void setDistortionMix(double mix) noexcept;
 
   enum class LfoDestination : std::uint8_t {
     None = 0,
@@ -148,6 +155,10 @@ class Synth {
   LFO lfo_;
   std::atomic<double> lfo_depth_{0.0};
   std::atomic<LfoDestination> lfo_destination_{LfoDestination::None};
+  Distortion distortion_;
+  std::atomic<int> dist_mode_{0};
+  std::atomic<double> dist_drive_{0.0};
+  std::atomic<double> dist_mix_{1.0};
   ScopeCapture scope_;
 };
 

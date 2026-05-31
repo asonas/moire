@@ -29,6 +29,7 @@ target_sources(moire_dsp
     src/filter.cpp
     src/lfo.cpp
     src/scope_capture.cpp
+    src/distortion.cpp
 )
 target_sources(moire_dsp PRIVATE
   include/moire/version.hpp
@@ -45,6 +46,7 @@ target_sources(moire_dsp PRIVATE
   include/moire/filter.hpp
   include/moire/lfo.hpp
   include/moire/scope_capture.hpp
+  include/moire/distortion.hpp
 )
 set_source_files_properties(
   include/moire/version.hpp
@@ -61,6 +63,7 @@ set_source_files_properties(
   include/moire/filter.hpp
   include/moire/lfo.hpp
   include/moire/scope_capture.hpp
+  include/moire/distortion.hpp
   PROPERTIES HEADER_FILE_ONLY TRUE
 )
 

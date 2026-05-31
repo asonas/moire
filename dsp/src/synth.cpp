@@ -153,6 +153,18 @@ void Synth::setLfoDestination(int dest) noexcept {
   lfo_destination_.store(d, std::memory_order_relaxed);
 }
 
+void Synth::setDistortionMode(int mode) noexcept {
+  dist_mode_.store(mode, std::memory_order_relaxed);
+}
+
+void Synth::setDistortionDrive(double drive) noexcept {
+  dist_drive_.store(std::clamp(drive, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+void Synth::setDistortionMix(double mix) noexcept {
+  dist_mix_.store(std::clamp(mix, 0.0, 1.0), std::memory_order_relaxed);
+}
+
 void Synth::setAttack(double seconds) noexcept {
   for (auto& slot : voices_) slot.envelope.setAttackSeconds(seconds);
 }
@@ -307,6 +319,15 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
   const double osc1_pitch_factor_base = std::pow(2.0, osc1_detune / 12.0);
   const double osc2_pitch_factor_base = std::pow(2.0, osc2_detune / 12.0);
 
+  switch (dist_mode_.load(std::memory_order_relaxed)) {
+    case 1: distortion_.setMode(Distortion::Mode::Soft); break;
+    case 2: distortion_.setMode(Distortion::Mode::Asym); break;
+    case 3: distortion_.setMode(Distortion::Mode::Hard); break;
+    default: distortion_.setMode(Distortion::Mode::None); break;
+  }
+  distortion_.setDrive(dist_drive_.load(std::memory_order_relaxed));
+  distortion_.setMix(dist_mix_.load(std::memory_order_relaxed));
+
   constexpr double kOctaveRange = 4.0;
   constexpr double kPitchSemitoneRange = 12.0;
   const double num_frames_d = static_cast<double>(store_.numFrames());
@@ -383,8 +404,8 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
         slot.active.store(false, std::memory_order_release);
       }
     }
-    outL[i] = soft_clip(sum_l);
-    outR[i] = soft_clip(sum_r);
+    outL[i] = soft_clip(distortion_.process(sum_l));
+    outR[i] = soft_clip(distortion_.process(sum_r));
     scope_.push(ScopeTraceId::Osc1, osc1_sum);
     scope_.push(ScopeTraceId::Osc2, osc2_sum);
     scope_.push(ScopeTraceId::OutL, outL[i]);

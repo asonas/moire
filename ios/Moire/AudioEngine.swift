@@ -196,6 +196,15 @@ final class AudioEngine {
     /// LFO Destination (0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=Frame)。
     func setLfoDestination(_ dest: Int) { kernel.setLfoDestination(Int32(dest)) }
 
+    /// Distortion モード (0=None, 1=Soft, 2=Asym, 3=Hard)。
+    func setDistortionMode(_ mode: Int) { kernel.setDistortionMode(Int32(mode)) }
+
+    /// Distortion Drive [0.0, 1.0]。
+    func setDistortionDrive(_ drive: Double) { kernel.setDistortionDrive(drive) }
+
+    /// Distortion Mix [0.0, 1.0]。
+    func setDistortionMix(_ mix: Double) { kernel.setDistortionMix(mix) }
+
     var numFrames: Int { Int(kernel.numFrames) }
 
     /// 最新の scope スナップショットを kernel からコピーする (main thread)。

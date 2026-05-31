@@ -35,6 +35,50 @@ TEST_CASE("Synth: noteOn produces non-zero output once a wavetable is loaded") {
   CHECK(sum_sq > 0.0);
 }
 
+TEST_CASE("Synth: distortion None mode is bypass regardless of drive") {
+  auto render = [](bool set_drive) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setDistortionMode(0);  // None
+    if (set_drive) synth.setDistortionDrive(1.0);
+    synth.noteOn(69, 100);
+    std::vector<float> buf(1024, 0.0f), bufR(1024, 0.0f);
+    synth.renderFrames(1024, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto baseline = render(false);
+  const auto with_drive = render(true);
+  for (std::size_t i = 0; i < baseline.size(); ++i) {
+    CHECK(baseline[i] == doctest::Approx(with_drive[i]).epsilon(1e-6));
+  }
+}
+
+TEST_CASE("Synth: enabling hard distortion changes the output") {
+  auto render = [](bool distort) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    if (distort) {
+      synth.setDistortionMode(3);  // Hard
+      synth.setDistortionDrive(1.0);
+    }
+    synth.noteOn(69, 100);
+    std::vector<float> buf(1024, 0.0f), bufR(1024, 0.0f);
+    synth.renderFrames(1024, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto clean = render(false);
+  const auto dirty = render(true);
+  bool differs = false;
+  for (std::size_t i = 0; i < clean.size(); ++i) {
+    if (std::abs(clean[i] - dirty[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: noteOff stops the corresponding voice after release") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);

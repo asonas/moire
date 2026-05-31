@@ -2,6 +2,20 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## Distortion 段 (master、WUB ベース Phase 1-1)
+
+- 2026-05-31 on `feature/distortion`
+- 計画: [docs/superpowers/plans/2026-05-31-moire-distortion.md](docs/superpowers/plans/2026-05-31-moire-distortion.md) / [docs/proposals/wub-bass-roadmap.md](docs/proposals/wub-bass-roadmap.md)
+
+変更点:
+
+- Serum プリセット `WUB_Emerge Bass` の解析を起点に、ワブルベース対応のロードマップ (Phase 1-3) を策定。その第一歩として master 出力段にディストーションを追加
+- 新規 `moire::Distortion` (状態を持たない per-sample 波形整形器)。mode は None(bypass) / Soft(tanh) / Asym(非対称・偶数次倍音) / Hard(ハードクリップ)、drive [0,1] は pre-gain (最大 24x)、mix [0,1] は dry/wet
+- `Synth::renderFrames` で voice 合算後・最終 `soft_clip` 前に適用。**デフォルト mode=None は完全バイパス**で既存挙動・既存テストは不変
+- ブリッジ: `MoireDSPKernel` に `setDistortionMode/Drive/Mix` を追加、`AudioEngine` 経由で UI に露出
+- UI: 新規 `DistortionPanel` (mode セグメント + Drive/Mix ノブ) を SynthPanel の lower row / compact layout に配置
+- DSP テスト +8 (Distortion 単体 6、Synth 統合 2: bypass 回帰 + 有効化で出力変化)、iOS テスト +1 (`testDistortionChangesOutput`)。DSP 全 green、iOS 全 25 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+
 ## ベース系 wavetable プリセット 3 種 (AKWF / CC0)
 
 - 2026-05-24 on `feature/bass-wavetables`

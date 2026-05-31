@@ -40,6 +40,27 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertGreaterThan(energy, 0.0)
     }
 
+    func testDistortionChangesOutput() {
+        func render(_ distort: Bool) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            if distort {
+                kernel.setDistortionMode(3)  // Hard
+                kernel.setDistortionDrive(1.0)
+            }
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 1024)
+        }
+        let clean = render(false)
+        let dirty = render(true)
+        var differs = false
+        for i in 0..<min(clean.count, dirty.count) where abs(clean[i] - dirty[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
     func testNoteOffStopsOutput() {
         let kernel = MoireDSPKernel(sampleRate: 48000)
         kernel.setGain(1.0)

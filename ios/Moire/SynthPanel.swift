@@ -117,6 +117,9 @@ struct SynthPanel: View {
     @Binding var unisonCount: Int
     @Binding var unisonDetune: Double
     @Binding var unisonSpread: Double
+    @Binding var distortionMode: Int
+    @Binding var distortionDrive: Double
+    @Binding var distortionMix: Double
 
     var body: some View {
         GeometryReader { proxy in
@@ -216,6 +219,15 @@ struct SynthPanel: View {
             )
             .frame(maxWidth: .infinity)
             .layoutPriority(4)
+
+            DistortionPanel(
+                engine: engine,
+                distortionMode: $distortionMode,
+                distortionDrive: $distortionDrive,
+                distortionMix: $distortionMix
+            )
+            .frame(maxWidth: .infinity)
+            .layoutPriority(2)
         }
     }
 
@@ -243,6 +255,7 @@ struct SynthPanel: View {
                 FilterPanel(engine: engine, filterCutoff: $filterCutoff, filterResonance: $filterResonance, filterType: $filterType, filterEnvDepth: $filterEnvDepth)
                 EnvelopePanel(engine: engine, attack: $attack, decay: $decay, sustain: $sustain, release: $release, filterEnvAttack: $filterEnvAttack, filterEnvDecay: $filterEnvDecay, filterEnvSustain: $filterEnvSustain, filterEnvRelease: $filterEnvRelease)
                 ModulationPanel(engine: engine, lfoRate: $lfoRate, lfoWaveform: $lfoWaveform, lfoDepth: $lfoDepth, lfoDestination: $lfoDestination, unisonCount: $unisonCount, unisonDetune: $unisonDetune, unisonSpread: $unisonSpread)
+                DistortionPanel(engine: engine, distortionMode: $distortionMode, distortionDrive: $distortionDrive, distortionMix: $distortionMix)
             }
         }
     }
