@@ -35,6 +35,7 @@ struct TopControlBar: View {
     let onPlay: () -> Void
     let onPanic: () -> Void
     let onSettings: () -> Void
+    let onLoadWub: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -62,6 +63,9 @@ struct TopControlBar: View {
             Button(isRunning ? "Running" : "Start", action: onPlay)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
+            Button("WUB", action: onLoadWub)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             Button("Panic", action: onPanic)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -86,6 +90,7 @@ struct SynthPanel: View {
     let onPlay: () -> Void
     let onPanic: () -> Void
     let onSettings: () -> Void
+    let onLoadWub: () -> Void
     let onWavetableChange: (String) -> Void
 
     @Binding var selectedWavetable: String
@@ -142,7 +147,8 @@ struct SynthPanel: View {
                     lastEvent: lastEvent,
                     onPlay: onPlay,
                     onPanic: onPanic,
-                    onSettings: onSettings
+                    onSettings: onSettings,
+                    onLoadWub: onLoadWub
                 )
 
                 if proxy.size.width < 900 {

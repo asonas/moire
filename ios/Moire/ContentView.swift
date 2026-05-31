@@ -78,6 +78,7 @@ struct ContentView: View {
                     onPlay: toggleAudio,
                     onPanic: panic,
                     onSettings: { isSettingsPresented = true },
+                    onLoadWub: applyWubPreset,
                     onWavetableChange: applyWavetable,
                     selectedWavetable: $selectedWavetable,
                     wavetablePresets: wavetablePresets,
@@ -278,6 +279,45 @@ struct ContentView: View {
             engine.noteOff(midi: midi)
         }
         heldKeys.removeAll()
+    }
+
+    /// Serum "WUB_Emerge Bass" を範とした moire 版ワブルベースのパッチを適用する。
+    /// 太い wavetable + テンポ同期カスタムカーブ LFO による cutoff 開閉 + ディストーション。
+    private func applyWubPreset() {
+        // 太いベース wavetable + 1 オクターブ下げてサブ寄りに。
+        selectedWavetable = "thick_bass"
+        applyWavetable("thick_bass")
+        osc1Detune = -12.0
+        engine.setOsc1Detune(-12.0)
+        osc2Enabled = false
+        engine.setOsc2Enabled(false)
+
+        // 立ち上がりの速いサステイン系エンベロープ。
+        attack = 0.002; decay = 0.08; sustain = 0.85; release = 0.12
+        engine.setAttack(seconds: 0.002); engine.setDecay(seconds: 0.08)
+        engine.setSustain(level: 0.85); engine.setRelease(seconds: 0.12)
+
+        // ローパス + やや高めのレゾナンスで開閉を目立たせる。
+        filterType = 0; filterCutoff = 500.0; filterResonance = 5.0; filterEnvDepth = 0.0
+        engine.setFilterType(0); engine.setFilterCutoff(500.0)
+        engine.setFilterResonance(5.0); engine.setFilterEnvDepth(0.0)
+
+        // ワブルの核: テンポ同期カスタムカーブ LFO → cutoff、unipolar で上方向スイープ。
+        tempoBpm = 140.0; engine.setTempoBpm(140.0)
+        lfoSyncEnabled = true; engine.setLfoSyncEnabled(true)
+        lfoSyncDivision = 3; engine.setLfoSyncDivision(3)  // 1/8
+        lfoDepth = 1.0; engine.setLfoDepth(1.0)
+        lfoDestination = 2; engine.setLfoDestination(2)  // Cutoff
+        lfoPolarity = 1; engine.setLfoPolarity(1)  // unipolar
+        lfoCurvePreset = 2  // Wobble2
+        lfoWaveform = 4  // Custom
+        engine.setLfoCurvePreset(2)
+
+        // グロウルのためのディストーション。
+        distortionMode = 2; distortionDrive = 0.55; distortionMix = 1.0
+        engine.setDistortionMode(2); engine.setDistortionDrive(0.55); engine.setDistortionMix(1.0)
+
+        lastEvent = "WUB Bass パッチを適用"
     }
 
     private func applyWavetable(_ name: String) {
