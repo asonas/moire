@@ -129,6 +129,9 @@
 - (void)setLfoWaveform:(int)waveform { _synth->setLfoWaveform(waveform); }
 - (void)setLfoDepth:(double)depth { _synth->setLfoDepth(depth); }
 - (void)setLfoDestination:(int)dest { _synth->setLfoDestination(dest); }
+- (void)setDistortionMode:(int)mode { _synth->setDistortionMode(mode); }
+- (void)setDistortionDrive:(double)drive { _synth->setDistortionDrive(drive); }
+- (void)setDistortionMix:(double)mix { _synth->setDistortionMix(mix); }
 
 - (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
                             intoBuffer:(float *)buffer

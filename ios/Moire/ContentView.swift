@@ -33,6 +33,9 @@ struct ContentView: View {
     @State private var lfoWaveform: Int = 0
     @State private var lfoDepth: Double = 0.0
     @State private var lfoDestination: Int = 0
+    @State private var distortionMode: Int = 0
+    @State private var distortionDrive: Double = 0.0
+    @State private var distortionMix: Double = 1.0
     @State private var baseOctave: Int = 4
     @State private var heldKeys: [Character: UInt8] = [:]
     @State private var isSettingsPresented = false
@@ -99,7 +102,10 @@ struct ContentView: View {
                     lfoDestination: $lfoDestination,
                     unisonCount: $unisonCount,
                     unisonDetune: $unisonDetune,
-                    unisonSpread: $unisonSpread
+                    unisonSpread: $unisonSpread,
+                    distortionMode: $distortionMode,
+                    distortionDrive: $distortionDrive,
+                    distortionMix: $distortionMix
                 )
                 .frame(maxHeight: .infinity)
 

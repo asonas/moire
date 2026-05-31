@@ -81,6 +81,11 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 - (void)setLfoDepth:(double)depth NS_SWIFT_NAME(setLfoDepth(_:));
 - (void)setLfoDestination:(int)dest NS_SWIFT_NAME(setLfoDestination(_:));
 
+// Distortion (master 段、main thread)。mode は 0=None / 1=Soft / 2=Asym / 3=Hard。drive/mix は [0, 1]。
+- (void)setDistortionMode:(int)mode NS_SWIFT_NAME(setDistortionMode(_:));
+- (void)setDistortionDrive:(double)drive NS_SWIFT_NAME(setDistortionDrive(_:));
+- (void)setDistortionMix:(double)mix NS_SWIFT_NAME(setDistortionMix(_:));
+
 /// Scope 用サンプルバッファをコピーする。count は 1...512。成功時はコピーしたサンプル数を返す。
 - (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
                             intoBuffer:(float *)buffer
