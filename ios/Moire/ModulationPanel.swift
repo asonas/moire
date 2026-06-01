@@ -155,7 +155,16 @@ struct ModulationPanel: View {
         .onChange(of: lfoRate) { _, v in engine.setLfoRate(v) }
         .onChange(of: lfoWaveform) { _, v in
             // Custom (4) を選んだら現在のカーブプリセットを適用する。
-            if v == 4 { engine.setLfoCurvePreset(lfoCurvePreset) } else { engine.setLfoWaveform(v) }
+            // Custom 以外へ切り替えるときは loopback (Envelope モード) を解除する。
+            if v == 4 {
+                engine.setLfoCurvePreset(lfoCurvePreset)
+            } else {
+                engine.setLfoWaveform(v)
+                if lfoCurveModel.loopEnabled {
+                    lfoCurveModel.loopEnabled = false
+                    engine.setLfoLoopback(enabled: false, start: lfoCurveModel.loopStartX, end: lfoCurveModel.loopEndX)
+                }
+            }
         }
         .onChange(of: lfoDepth) { _, v in engine.setLfoDepth(v) }
         .onChange(of: lfoDestination) { _, v in engine.setLfoDestination(v) }
