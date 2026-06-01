@@ -19,6 +19,22 @@ inline void compute_pan_gains(float pan_position, float& out_l, float& out_r) no
   out_r = std::sin(theta);
 }
 
+// 変調量 mod を宛先 dest (0=None,1=Pitch,2=Cutoff,3=Volume,4=FramePosition,5=Pan) の
+// アキュムレータへ加算する。単一 LFO dest と mod スロットの双方から呼ぶ。
+inline void apply_mod_destination(int dest, double mod, double num_frames_d, double pitch_range,
+                                  double oct_range, double& pitch_semitones_mod,
+                                  double& cutoff_octaves_mod, double& vol_mod,
+                                  double& frame_pos_offset, float& pan_shift) noexcept {
+  switch (dest) {
+    case 1: pitch_semitones_mod += mod * pitch_range; break;
+    case 2: cutoff_octaves_mod += mod * oct_range; break;
+    case 3: vol_mod += mod; break;
+    case 4: frame_pos_offset += mod * num_frames_d; break;
+    case 5: pan_shift += static_cast<float>(mod); break;
+    default: break;
+  }
+}
+
 }  // namespace
 
 Synth::Synth() {
@@ -153,6 +169,13 @@ double Synth::lfoRateHz() const noexcept {
 
 void Synth::setLfoPolarity(int polarity) noexcept {
   lfo_polarity_.store(polarity, std::memory_order_relaxed);
+}
+
+void Synth::setModSlot(int index, int source, int destination, double amount) noexcept {
+  if (index < 0 || index >= static_cast<int>(kModSlots)) return;
+  mod_source_[index].store(source, std::memory_order_relaxed);
+  mod_dest_[index].store(destination, std::memory_order_relaxed);
+  mod_amount_[index].store(std::clamp(amount, -1.0, 1.0), std::memory_order_relaxed);
 }
 
 void Synth::updateLfoRate() noexcept {
@@ -422,35 +445,45 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
   constexpr double kPitchSemitoneRange = 12.0;
   const double num_frames_d = static_cast<double>(store_.numFrames());
 
+  // mod スロット設定をブロック先頭で一度だけ load する。
+  int mod_src[kModSlots];
+  int mod_dst[kModSlots];
+  double mod_amt[kModSlots];
+  bool pan_active = (lfo_dest == LfoDestination::Pan);
+  for (std::size_t s = 0; s < kModSlots; ++s) {
+    mod_src[s] = mod_source_[s].load(std::memory_order_relaxed);
+    mod_dst[s] = mod_dest_[s].load(std::memory_order_relaxed);
+    mod_amt[s] = mod_amount_[s].load(std::memory_order_relaxed);
+    if (mod_src[s] == 1 && mod_dst[s] == 5) pan_active = true;  // Lfo → Pan
+  }
+
   for (std::uint32_t i = 0; i < frameCount; ++i) {
     const float lfo_value = apply_lfo_polarity(lfo_.tick(), lfo_unipolar);
     const double lfo_mod = static_cast<double>(lfo_value) * lfo_depth;
 
-    double lfo_pitch_factor = 1.0;
+    // 宛先別アキュムレータ。既存の単一 LFO dest と mod スロットの寄与を合算する。
+    double pitch_semitones_mod = 0.0;
+    double cutoff_octaves_mod = 0.0;
+    double vol_mod = 0.0;
     double frame_pos_offset = 0.0;
-    double cutoff_lfo_octaves = 0.0;
-    float vol_factor = 1.0f;
     float pan_shift = 0.0f;
 
-    switch (lfo_dest) {
-      case LfoDestination::Pitch:
-        lfo_pitch_factor = std::pow(2.0, lfo_mod * kPitchSemitoneRange / 12.0);
-        break;
-      case LfoDestination::Cutoff:
-        cutoff_lfo_octaves = lfo_mod * kOctaveRange;
-        break;
-      case LfoDestination::Volume:
-        vol_factor = static_cast<float>(1.0 + lfo_mod * 0.5);
-        break;
-      case LfoDestination::FramePosition:
-        frame_pos_offset = lfo_mod * num_frames_d;
-        break;
-      case LfoDestination::Pan:
-        pan_shift = static_cast<float>(lfo_mod);
-        break;
-      case LfoDestination::None:
-        break;
+    apply_mod_destination(static_cast<int>(lfo_dest), lfo_mod, num_frames_d, kPitchSemitoneRange,
+                          kOctaveRange, pitch_semitones_mod, cutoff_octaves_mod, vol_mod,
+                          frame_pos_offset, pan_shift);
+
+    // mod スロット: source=Lfo の寄与 (lfo_value * amount) を各宛先へ加算する。
+    for (std::size_t s = 0; s < kModSlots; ++s) {
+      if (mod_src[s] != 1) continue;  // 今は Lfo のみ
+      const double sv = static_cast<double>(lfo_value) * mod_amt[s];
+      apply_mod_destination(mod_dst[s], sv, num_frames_d, kPitchSemitoneRange, kOctaveRange,
+                            pitch_semitones_mod, cutoff_octaves_mod, vol_mod, frame_pos_offset,
+                            pan_shift);
     }
+
+    const double lfo_pitch_factor = std::pow(2.0, pitch_semitones_mod / 12.0);
+    const float vol_factor = static_cast<float>(1.0 + vol_mod * 0.5);
+    const double cutoff_lfo_octaves = cutoff_octaves_mod;
 
     const double osc1_pitch_factor = lfo_pitch_factor * osc1_pitch_factor_base;
     const double osc2_pitch_factor = lfo_pitch_factor * osc2_pitch_factor_base;
@@ -482,7 +515,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
 
       float effective_pan_l = slot.pan_l;
       float effective_pan_r = slot.pan_r;
-      if (lfo_dest == LfoDestination::Pan) {
+      if (pan_active) {
         const float effective_pan_position = std::clamp(slot.pan_position + pan_shift, -1.0f, 1.0f);
         compute_pan_gains(effective_pan_position, effective_pan_l, effective_pan_r);
       }

@@ -98,6 +98,11 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 // 0=Down Ramp, 1=Up Ramp, 2=Wobble2, 3=Pulse, 4=Sine-ish。
 - (void)setLfoCurvePreset:(int)preset NS_SWIFT_NAME(setLfoCurvePreset(_:));
 
+// Mod マトリクス (main thread)。index は [0,4)。source: 0=None, 1=Lfo。
+// destination: 0=None,1=Pitch,2=Cutoff,3=Volume,4=FramePosition,5=Pan。amount は [-1,1]。
+- (void)setModSlot:(int)index source:(int)source destination:(int)destination amount:(double)amount
+    NS_SWIFT_NAME(setModSlot(_:source:destination:amount:));
+
 /// Scope 用サンプルバッファをコピーする。count は 1...512。成功時はコピーしたサンプル数を返す。
 - (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
                             intoBuffer:(float *)buffer
