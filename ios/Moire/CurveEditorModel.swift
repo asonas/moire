@@ -36,12 +36,16 @@ struct CurveEditorModel: Equatable {
     var loopStartX: Float { points[loopStartIndex].x }
     var loopEndX: Float { points[loopEndIndex].x }
 
-    /// x 昇順を保って点を挿入する。最大点数に達していれば nil。
+    /// x 昇順を保って点を挿入する。最大点数・非有限入力・既存点への近接時は nil。
     @discardableResult
     mutating func addPoint(x: Float, y: Float) -> Int? {
         guard points.count < maxPoints else { return nil }
+        guard x.isFinite, y.isFinite else { return nil }
         let cx = min(max(x, 0.0), 1.0)
         let cy = min(max(y, 0.0), 1.0)
+        // 既存点に近すぎる x は弾く (端点との重複や極端な密集による不正な並びを防ぐ)。
+        let minGap: Float = 0.002
+        if points.contains(where: { abs($0.x - cx) < minGap }) { return nil }
         var insertAt = points.count - 1
         for i in 1..<points.count where points[i].x >= cx {
             insertAt = i
@@ -67,17 +71,22 @@ struct CurveEditorModel: Equatable {
     }
 
     /// 点を移動する。両端は x 固定 (y のみ)、中間点は隣接点間に x をクランプする。
+    /// 非有限入力は無視し、隣接点が極端に近接して下限>上限になる場合は中点へ寄せる。
     mutating func movePoint(at index: Int, toX x: Float, y: Float) {
         guard index >= 0, index < points.count else { return }
-        let cy = min(max(y, 0.0), 1.0)
+        let safeY = y.isFinite ? y : points[index].y
+        let cy = min(max(safeY, 0.0), 1.0)
         if index == 0 || index == points.count - 1 {
             points[index].y = cy
             return
         }
+        let safeX = x.isFinite ? x : points[index].x
         let eps: Float = 0.001
         let lo = points[index - 1].x + eps
         let hi = points[index + 1].x - eps
-        points[index].x = min(max(x, lo), hi)
+        points[index].x = lo > hi
+            ? (points[index - 1].x + points[index + 1].x) / 2
+            : min(max(safeX, lo), hi)
         points[index].y = cy
     }
 

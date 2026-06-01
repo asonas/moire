@@ -64,4 +64,57 @@ final class CurveEditorModelTests: XCTestCase {
         XCTAssertLessThan(m.loopStartIndex, m.loopEndIndex)
         XCTAssertEqual(m.loopEndIndex, 2)
     }
+
+    func testAddPointRejectsNonFinite() {
+        var m = CurveEditorModel(points: [CurvePoint(x: 0, y: 0), CurvePoint(x: 1, y: 1)])
+        XCTAssertNil(m.addPoint(x: .nan, y: 0.5))
+        XCTAssertNil(m.addPoint(x: 0.5, y: .infinity))
+        XCTAssertEqual(m.points.count, 2)
+    }
+
+    func testAddPointRejectsDuplicateNearEndpoint() {
+        var m = CurveEditorModel(points: [CurvePoint(x: 0, y: 0), CurvePoint(x: 1, y: 1)])
+        XCTAssertNil(m.addPoint(x: 1.0, y: 0.5))  // 端点に重なる
+        XCTAssertEqual(m.points.count, 2)
+    }
+
+    func testAddPointShiftsLoopIndices() {
+        var m = CurveEditorModel(
+            points: [CurvePoint(x: 0, y: 0), CurvePoint(x: 0.5, y: 1), CurvePoint(x: 1, y: 0)],
+            loopEnabled: true, loopStartIndex: 1, loopEndIndex: 2)
+        // 先頭寄りに点を足すと loop インデックスが繰り上がる。
+        _ = m.addPoint(x: 0.2, y: 0.5)
+        XCTAssertEqual(m.loopStartIndex, 2)
+        XCTAssertEqual(m.loopEndIndex, 3)
+    }
+
+    func testDeleteToTwoPointsKeepsLoopValid() {
+        var m = CurveEditorModel(
+            points: [CurvePoint(x: 0, y: 0), CurvePoint(x: 0.5, y: 1), CurvePoint(x: 1, y: 0)],
+            loopEnabled: true, loopStartIndex: 0, loopEndIndex: 2)
+        XCTAssertTrue(m.deletePoint(at: 1))
+        XCTAssertEqual(m.points.count, 2)
+        XCTAssertEqual(m.loopStartIndex, 0)
+        XCTAssertEqual(m.loopEndIndex, 1)
+        XCTAssertLessThan(m.loopStartIndex, m.loopEndIndex)
+    }
+
+    func testMovePointWithCrowdedNeighborsKeepsXMonotonic() {
+        // init に近接した中間点を直接渡す (addPoint の minGap を経由しない経路)。
+        var m = CurveEditorModel(points: [
+            CurvePoint(x: 0, y: 0), CurvePoint(x: 0.4995, y: 0.5),
+            CurvePoint(x: 0.5005, y: 0.5), CurvePoint(x: 1, y: 0)])
+        m.movePoint(at: 1, toX: 0.9, y: 0.5)  // 右隣を越えようとする
+        let xs = m.xs
+        for i in 1..<xs.count { XCTAssertLessThanOrEqual(xs[i - 1], xs[i]) }
+    }
+
+    func testMovePointIgnoresNonFinite() {
+        var m = CurveEditorModel(points: [CurvePoint(x: 0, y: 0), CurvePoint(x: 0.5, y: 0.5), CurvePoint(x: 1, y: 1)])
+        let before = m.points[1]
+        m.movePoint(at: 1, toX: .nan, y: .nan)
+        XCTAssertTrue(m.points[1].x.isFinite)
+        XCTAssertTrue(m.points[1].y.isFinite)
+        XCTAssertEqual(m.points[1].x, before.x, accuracy: 1e-6)  // x 据え置き
+    }
 }
