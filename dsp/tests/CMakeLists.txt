@@ -25,6 +25,7 @@ add_executable(moire_tests
   test_scope_capture.cpp
   test_distortion.cpp
   test_lfo_curve.cpp
+  test_noise_source.cpp
 )
 target_link_libraries(moire_tests PRIVATE moire_dsp doctest::doctest)
 target_compile_options(moire_tests PRIVATE -Wall -Wextra -Wpedantic)
