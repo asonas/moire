@@ -157,12 +157,10 @@ struct SynthPanel: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let totalHeight = proxy.size.height
-            let topHeight: CGFloat = 48
             let gap: CGFloat = 6
-            let availableRows = max(0, totalHeight - topHeight - gap)
-            let upperHeight = floor(availableRows * 0.51)
-            let lowerHeight = availableRows - upperHeight - gap
+            // 幅に応じて列数を決める。固定高はやめ、中身に追従させてスクロールで吸収する。
+            // これで右端クリップ・MOD のラベル縦潰れ・Osc の高さあふれを構造的に解消する。
+            let columns = columnCount(for: proxy.size.width)
 
             VStack(spacing: gap) {
                 TopControlBar(
@@ -175,167 +173,147 @@ struct SynthPanel: View {
                     onLoadWub: onLoadWub
                 )
 
-                if proxy.size.width < 900 {
-                    compactLayout
-                } else {
-                    VStack(spacing: gap) {
-                        upperRow
-                            .frame(height: upperHeight)
-                        lowerRow
-                            .frame(height: lowerHeight)
+                ScrollView {
+                    panelMasonry(columns: columns, gap: gap)
+                        .padding(.bottom, 8)
+                }
+            }
+        }
+    }
+
+    private func columnCount(for width: CGFloat) -> Int {
+        if width < 760 { return 1 }
+        if width < 1180 { return 2 }
+        return 3
+    }
+
+    // パネルを列数ぶんの縦スタックへラウンドロビンで振り分ける簡易マソンリー。
+    // 各パネルは列幅いっぱい・中身に応じた高さになり、はみ出しは縦スクロールで吸収する。
+    private func panelMasonry(columns: Int, gap: CGFloat) -> some View {
+        let items = orderedPanels
+        return HStack(alignment: .top, spacing: gap) {
+            ForEach(0..<columns, id: \.self) { col in
+                VStack(spacing: gap) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { idx, panel in
+                        if idx % columns == col {
+                            panel
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .top)
             }
         }
     }
 
-    private var upperRow: some View {
-        HStack(spacing: 6) {
-            OscillatorPanel(
-                engine: engine,
-                selectedWavetable: $selectedWavetable,
-                wavetablePresets: wavetablePresets,
-                osc1FramePosition: $osc1FramePosition,
-                osc2FramePosition: $osc2FramePosition,
-                osc1Detune: $osc1Detune,
-                osc2Detune: $osc2Detune,
-                osc1Level: $osc1Level,
-                osc2Level: $osc2Level,
-                osc2Enabled: $osc2Enabled,
-                osc1Warp: $osc1Warp,
-                osc2Warp: $osc2Warp,
-                osc1Sync: $osc1Sync,
-                osc2Sync: $osc2Sync,
-                fmAmount: $fmAmount,
-                osc3Enabled: $osc3Enabled,
-                osc3Detune: $osc3Detune,
-                osc3Level: $osc3Level,
-                osc3FramePosition: $osc3FramePosition,
-                osc3Warp: $osc3Warp,
-                osc3Sync: $osc3Sync,
-                noiseLevel: $noiseLevel,
-                subLevel: $subLevel,
-                subWaveform: $subWaveform,
-                frameMax: frameMax,
-                onWavetableChange: onWavetableChange
-            )
-            .frame(maxWidth: .infinity)
-            .layoutPriority(2)
+    // 論理順のパネル一覧。AnyView で型を揃え、ラウンドロビン分配で各列へ振り分ける。
+    private var orderedPanels: [AnyView] {
+        [
+            AnyView(oscPanel),
+            AnyView(scopePanel),
+            AnyView(filterPanel),
+            AnyView(envelopePanel),
+            AnyView(modulationPanel),
+            AnyView(matrixPanel),
+            AnyView(distortionPanel)
+        ]
+    }
 
-            ModulePanel(title: "Scope", subtitle: showOsc2 ? "All / Output / Osc" : "All / Output / Osc 1") {
-                ScopePollingContainer(engine: engine, showOsc2: showOsc2)
-            }
-            .frame(maxWidth: .infinity)
-            .layoutPriority(4)
+    private var oscPanel: some View {
+        OscillatorPanel(
+            engine: engine,
+            selectedWavetable: $selectedWavetable,
+            wavetablePresets: wavetablePresets,
+            osc1FramePosition: $osc1FramePosition,
+            osc2FramePosition: $osc2FramePosition,
+            osc1Detune: $osc1Detune,
+            osc2Detune: $osc2Detune,
+            osc1Level: $osc1Level,
+            osc2Level: $osc2Level,
+            osc2Enabled: $osc2Enabled,
+            osc1Warp: $osc1Warp,
+            osc2Warp: $osc2Warp,
+            osc1Sync: $osc1Sync,
+            osc2Sync: $osc2Sync,
+            fmAmount: $fmAmount,
+            osc3Enabled: $osc3Enabled,
+            osc3Detune: $osc3Detune,
+            osc3Level: $osc3Level,
+            osc3FramePosition: $osc3FramePosition,
+            osc3Warp: $osc3Warp,
+            osc3Sync: $osc3Sync,
+            noiseLevel: $noiseLevel,
+            subLevel: $subLevel,
+            subWaveform: $subWaveform,
+            frameMax: frameMax,
+            onWavetableChange: onWavetableChange
+        )
+    }
 
-            FilterPanel(
-                engine: engine,
-                filterCutoff: $filterCutoff,
-                filterResonance: $filterResonance,
-                filterType: $filterType,
-                filterEnvDepth: $filterEnvDepth,
-                filterDrive: $filterDrive
-            )
-            .frame(maxWidth: .infinity)
-            .layoutPriority(2)
+    private var scopePanel: some View {
+        ModulePanel(title: "Scope", subtitle: showOsc2 ? "All / Output / Osc" : "All / Output / Osc 1") {
+            ScopePollingContainer(engine: engine, showOsc2: showOsc2)
+                .frame(height: 200)
         }
     }
 
-    private var lowerRow: some View {
-        HStack(spacing: 6) {
-            EnvelopePanel(
-                engine: engine,
-                attack: $attack,
-                decay: $decay,
-                sustain: $sustain,
-                release: $release,
-                filterEnvAttack: $filterEnvAttack,
-                filterEnvDecay: $filterEnvDecay,
-                filterEnvSustain: $filterEnvSustain,
-                filterEnvRelease: $filterEnvRelease
-            )
-            .frame(maxWidth: .infinity)
-            .layoutPriority(3)
-
-            ModulationPanel(
-                engine: engine,
-                lfoRate: $lfoRate,
-                lfoWaveform: $lfoWaveform,
-                lfoDepth: $lfoDepth,
-                lfoDestination: $lfoDestination,
-                lfoSyncEnabled: $lfoSyncEnabled,
-                lfoSyncDivision: $lfoSyncDivision,
-                lfoPolarity: $lfoPolarity,
-                lfoCurvePreset: $lfoCurvePreset,
-                lfoCurveModel: $lfoCurveModel,
-                lfo2Rate: $lfo2Rate,
-                lfo2Waveform: $lfo2Waveform,
-                lfo2SyncEnabled: $lfo2SyncEnabled,
-                lfo2SyncDivision: $lfo2SyncDivision,
-                tempoBpm: $tempoBpm,
-                unisonCount: $unisonCount,
-                unisonDetune: $unisonDetune,
-                unisonSpread: $unisonSpread
-            )
-            .frame(maxWidth: .infinity)
-            .layoutPriority(4)
-
-            ModMatrixPanel(engine: engine, modSource: $modSource, modDest: $modDest, modAmount: $modAmount, modPolarity: $modPolarity)
-                .frame(maxWidth: .infinity)
-                .layoutPriority(3)
-
-            DistortionPanel(
-                engine: engine,
-                distortionMode: $distortionMode,
-                distortionDrive: $distortionDrive,
-                distortionMix: $distortionMix
-            )
-            .frame(maxWidth: .infinity)
-            .layoutPriority(2)
-        }
+    private var filterPanel: some View {
+        FilterPanel(
+            engine: engine,
+            filterCutoff: $filterCutoff,
+            filterResonance: $filterResonance,
+            filterType: $filterType,
+            filterEnvDepth: $filterEnvDepth,
+            filterDrive: $filterDrive
+        )
     }
 
-    private var compactLayout: some View {
-        ScrollView {
-            VStack(spacing: 6) {
-                ModulePanel(title: "Scope") {
-                    ScopePollingContainer(engine: engine, showOsc2: showOsc2)
-                        .frame(height: 230)
-                }
-                OscillatorPanel(
-                    engine: engine,
-                    selectedWavetable: $selectedWavetable,
-                    wavetablePresets: wavetablePresets,
-                    osc1FramePosition: $osc1FramePosition,
-                    osc2FramePosition: $osc2FramePosition,
-                    osc1Detune: $osc1Detune,
-                    osc2Detune: $osc2Detune,
-                    osc1Level: $osc1Level,
-                    osc2Level: $osc2Level,
-                    osc2Enabled: $osc2Enabled,
-                    osc1Warp: $osc1Warp,
-                    osc2Warp: $osc2Warp,
-                    osc1Sync: $osc1Sync,
-                    osc2Sync: $osc2Sync,
-                    fmAmount: $fmAmount,
-                    osc3Enabled: $osc3Enabled,
-                    osc3Detune: $osc3Detune,
-                    osc3Level: $osc3Level,
-                    osc3FramePosition: $osc3FramePosition,
-                    osc3Warp: $osc3Warp,
-                    osc3Sync: $osc3Sync,
-                    noiseLevel: $noiseLevel,
-                    subLevel: $subLevel,
-                    subWaveform: $subWaveform,
-                    frameMax: frameMax,
-                    onWavetableChange: onWavetableChange
-                )
-                FilterPanel(engine: engine, filterCutoff: $filterCutoff, filterResonance: $filterResonance, filterType: $filterType, filterEnvDepth: $filterEnvDepth, filterDrive: $filterDrive)
-                EnvelopePanel(engine: engine, attack: $attack, decay: $decay, sustain: $sustain, release: $release, filterEnvAttack: $filterEnvAttack, filterEnvDecay: $filterEnvDecay, filterEnvSustain: $filterEnvSustain, filterEnvRelease: $filterEnvRelease)
-                ModulationPanel(engine: engine, lfoRate: $lfoRate, lfoWaveform: $lfoWaveform, lfoDepth: $lfoDepth, lfoDestination: $lfoDestination, lfoSyncEnabled: $lfoSyncEnabled, lfoSyncDivision: $lfoSyncDivision, lfoPolarity: $lfoPolarity, lfoCurvePreset: $lfoCurvePreset, lfoCurveModel: $lfoCurveModel, lfo2Rate: $lfo2Rate, lfo2Waveform: $lfo2Waveform, lfo2SyncEnabled: $lfo2SyncEnabled, lfo2SyncDivision: $lfo2SyncDivision, tempoBpm: $tempoBpm, unisonCount: $unisonCount, unisonDetune: $unisonDetune, unisonSpread: $unisonSpread)
-                ModMatrixPanel(engine: engine, modSource: $modSource, modDest: $modDest, modAmount: $modAmount, modPolarity: $modPolarity)
-                DistortionPanel(engine: engine, distortionMode: $distortionMode, distortionDrive: $distortionDrive, distortionMix: $distortionMix)
-            }
-        }
+    private var envelopePanel: some View {
+        EnvelopePanel(
+            engine: engine,
+            attack: $attack,
+            decay: $decay,
+            sustain: $sustain,
+            release: $release,
+            filterEnvAttack: $filterEnvAttack,
+            filterEnvDecay: $filterEnvDecay,
+            filterEnvSustain: $filterEnvSustain,
+            filterEnvRelease: $filterEnvRelease
+        )
+    }
+
+    private var modulationPanel: some View {
+        ModulationPanel(
+            engine: engine,
+            lfoRate: $lfoRate,
+            lfoWaveform: $lfoWaveform,
+            lfoDepth: $lfoDepth,
+            lfoDestination: $lfoDestination,
+            lfoSyncEnabled: $lfoSyncEnabled,
+            lfoSyncDivision: $lfoSyncDivision,
+            lfoPolarity: $lfoPolarity,
+            lfoCurvePreset: $lfoCurvePreset,
+            lfoCurveModel: $lfoCurveModel,
+            lfo2Rate: $lfo2Rate,
+            lfo2Waveform: $lfo2Waveform,
+            lfo2SyncEnabled: $lfo2SyncEnabled,
+            lfo2SyncDivision: $lfo2SyncDivision,
+            tempoBpm: $tempoBpm,
+            unisonCount: $unisonCount,
+            unisonDetune: $unisonDetune,
+            unisonSpread: $unisonSpread
+        )
+    }
+
+    private var matrixPanel: some View {
+        ModMatrixPanel(engine: engine, modSource: $modSource, modDest: $modDest, modAmount: $modAmount, modPolarity: $modPolarity)
+    }
+
+    private var distortionPanel: some View {
+        DistortionPanel(
+            engine: engine,
+            distortionMode: $distortionMode,
+            distortionDrive: $distortionDrive,
+            distortionMix: $distortionMix
+        )
     }
 }

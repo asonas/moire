@@ -25,7 +25,9 @@ struct ModulationPanel: View {
 
     var body: some View {
         ModulePanel(title: "Mod", subtitle: "LFO / Unison") {
-            HStack(alignment: .top, spacing: 8) {
+            // LFO / LFO2 / Unison を縦積みにして各ブロックに全幅を与える。
+            // 横3分割だと幅不足で Picker ラベル ("Sine" 等) が1文字ずつ縦に潰れていた。
+            VStack(alignment: .leading, spacing: 8) {
                 lfoBlock
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 Divider()
