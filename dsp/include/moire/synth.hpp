@@ -96,6 +96,15 @@ class Synth {
   // LFO polarity (main thread)。0=bipolar (既定, [-1,1])、1=unipolar ([0,1])。
   void setLfoPolarity(int polarity) noexcept;
 
+  // 第二 LFO (main thread)。mod マトリクスの source=5 (LFO2) として使う。
+  // polarity は接続ごと (setModSlotPolarity) に従う。tempo BPM は LFO1 と共有。
+  void setLfo2Rate(double hz) noexcept;
+  void setLfo2Waveform(int waveform) noexcept;  // 0=Sine,1=Triangle,2=Square,3=Saw,4=Custom
+  void setLfo2CurvePreset(int preset) noexcept;
+  void setLfo2SyncEnabled(bool enabled) noexcept;
+  void setLfo2SyncDivision(int division) noexcept;
+  double lfo2RateHz() const noexcept;  // Observation (test 用)。実効レート。
+
   // Mod マトリクス (main thread)。1 ソースを複数宛先へ amount 付きでルーティングする。
   // index は [0, kModSlots)。source: 0=None, 1=Lfo, 2=Velocity(per-voice)。
   // destination: 0=None,1=Pitch,2=Cutoff,3=Volume,4=FramePosition,5=Pan,6=FilterDrive。amount は [-1, 1]。
@@ -177,6 +186,7 @@ class Synth {
 
   // sync 有効/無効と bpm/division から実効レートを算出し lfo_ に反映する。
   void updateLfoRate() noexcept;
+  void updateLfo2Rate() noexcept;
 
   template <typename F>
   void forEachActiveByNote(int midi, F&& fn) noexcept {
@@ -217,6 +227,10 @@ class Synth {
   std::atomic<int> lfo_sync_division_{2};  // 1/4
   std::atomic<double> lfo_free_rate_hz_{1.0};
   std::atomic<int> lfo_polarity_{0};  // 0=bipolar, 1=unipolar
+  LFO lfo2_;
+  std::atomic<bool> lfo2_sync_enabled_{false};
+  std::atomic<int> lfo2_sync_division_{2};  // 1/4
+  std::atomic<double> lfo2_free_rate_hz_{1.0};
   std::atomic<int> mod_source_[kModSlots]{};   // 0=None, 1=Lfo
   std::atomic<int> mod_dest_[kModSlots]{};     // 0..9 (LfoDestination と同じ並び)
   std::atomic<double> mod_amount_[kModSlots]{};

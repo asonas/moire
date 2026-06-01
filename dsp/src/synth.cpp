@@ -41,11 +41,81 @@ inline void apply_mod_destination(int dest, double mod, double num_frames_d, dou
   }
 }
 
+LFO::Waveform waveform_from_int(int waveform) noexcept {
+  switch (waveform) {
+    case 1: return LFO::Waveform::Triangle;
+    case 2: return LFO::Waveform::Square;
+    case 3: return LFO::Waveform::Saw;
+    case 4: return LFO::Waveform::Custom;
+    default: return LFO::Waveform::Sine;
+  }
+}
+
+// 組み込みカーブプリセットを LFO に設定し、波形を Custom にする。y は [0,1]。
+void apply_curve_preset(LFO& lfo, int preset) noexcept {
+  switch (preset) {
+    case 1: {  // Up Ramp
+      const float xs[] = {0.0f, 1.0f};
+      const float ys[] = {0.0f, 1.0f};
+      lfo.setCustomCurve(xs, ys, 2);
+      break;
+    }
+    case 2: {  // Wobble2 (2 dips)
+      const float xs[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
+      const float ys[] = {1.0f, 0.0f, 1.0f, 0.0f, 1.0f};
+      lfo.setCustomCurve(xs, ys, 5);
+      break;
+    }
+    case 3: {  // Pulse (top half then drop)
+      const float xs[] = {0.0f, 0.5f, 0.5f, 1.0f};
+      const float ys[] = {1.0f, 1.0f, 0.0f, 0.0f};
+      lfo.setCustomCurve(xs, ys, 4);
+      break;
+    }
+    case 4: {  // Sine-ish
+      const float xs[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
+      const float ys[] = {0.5f, 1.0f, 0.5f, 0.0f, 0.5f};
+      lfo.setCustomCurve(xs, ys, 5);
+      break;
+    }
+    default: {  // 0: Down Ramp
+      const float xs[] = {0.0f, 1.0f};
+      const float ys[] = {1.0f, 0.0f};
+      lfo.setCustomCurve(xs, ys, 2);
+      break;
+    }
+  }
+  lfo.setWaveform(LFO::Waveform::Custom);
+}
+
+// sync 有効時は bpm と division から、無効時は free_hz から実効レート(Hz)を算出する。
+double synced_lfo_hz(double free_hz, bool sync_enabled, int division, double bpm) noexcept {
+  if (!sync_enabled) return free_hz;
+  // division → 1 サイクルあたりの拍数 (whole note = 4 拍基準。triplet ×2/3、dotted ×1.5)。
+  constexpr double kBeatsPerCycle[] = {
+      4.0,               // 0: 1/1
+      2.0,               // 1: 1/2
+      1.0,               // 2: 1/4
+      0.5,               // 3: 1/8
+      0.25,              // 4: 1/16
+      0.125,             // 5: 1/32
+      1.0 * 2.0 / 3.0,   // 6: 1/4T
+      0.5 * 2.0 / 3.0,   // 7: 1/8T
+      0.25 * 2.0 / 3.0,  // 8: 1/16T
+      0.5 * 1.5,         // 9: 1/8D
+      1.0 * 1.5,         // 10: 1/4D
+  };
+  constexpr int kNumDivisions = static_cast<int>(sizeof(kBeatsPerCycle) / sizeof(kBeatsPerCycle[0]));
+  const int div = std::clamp(division, 0, kNumDivisions - 1);
+  return bpm / (60.0 * kBeatsPerCycle[div]);
+}
+
 }  // namespace
 
 Synth::Synth() {
   for (auto& p : mod_polarity_) p.store(-1, std::memory_order_relaxed);  // 既定: グローバル継承
   lfo_.setSampleRate(sample_rate_);
+  lfo2_.setSampleRate(sample_rate_);
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.voice2.setSampleRate(sample_rate_);
@@ -58,6 +128,7 @@ Synth::Synth() {
 void Synth::setSampleRate(double sr) noexcept {
   sample_rate_ = sr > 0.0 ? sr : 48000.0;
   lfo_.setSampleRate(sample_rate_);
+  lfo2_.setSampleRate(sample_rate_);
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.voice2.setSampleRate(sample_rate_);
@@ -192,6 +263,7 @@ void Synth::setLfoRate(double hz) noexcept {
 void Synth::setTempoBpm(double bpm) noexcept {
   tempo_bpm_.store(std::clamp(bpm, 20.0, 300.0), std::memory_order_relaxed);
   updateLfoRate();
+  updateLfo2Rate();
 }
 
 void Synth::setLfoSyncEnabled(bool enabled) noexcept {
@@ -225,76 +297,52 @@ void Synth::setModSlotPolarity(int index, int polarity) noexcept {
 }
 
 void Synth::updateLfoRate() noexcept {
-  if (!lfo_sync_enabled_.load(std::memory_order_relaxed)) {
-    lfo_.setRateHz(lfo_free_rate_hz_.load(std::memory_order_relaxed));
-    return;
-  }
-  // division → 1 サイクルあたりの拍数 (whole note = 4 拍基準。triplet ×2/3、dotted ×1.5)。
-  constexpr double kBeatsPerCycle[] = {
-      4.0,         // 0: 1/1
-      2.0,         // 1: 1/2
-      1.0,         // 2: 1/4
-      0.5,         // 3: 1/8
-      0.25,        // 4: 1/16
-      0.125,       // 5: 1/32
-      1.0 * 2.0 / 3.0,   // 6: 1/4T
-      0.5 * 2.0 / 3.0,   // 7: 1/8T
-      0.25 * 2.0 / 3.0,  // 8: 1/16T
-      0.5 * 1.5,         // 9: 1/8D
-      1.0 * 1.5,         // 10: 1/4D
-  };
-  constexpr int kNumDivisions = static_cast<int>(sizeof(kBeatsPerCycle) / sizeof(kBeatsPerCycle[0]));
-  const int div = std::clamp(lfo_sync_division_.load(std::memory_order_relaxed), 0, kNumDivisions - 1);
-  const double bpm = tempo_bpm_.load(std::memory_order_relaxed);
-  const double beats = kBeatsPerCycle[div];
-  const double hz = bpm / (60.0 * beats);
-  lfo_.setRateHz(hz);
+  lfo_.setRateHz(synced_lfo_hz(lfo_free_rate_hz_.load(std::memory_order_relaxed),
+                               lfo_sync_enabled_.load(std::memory_order_relaxed),
+                               lfo_sync_division_.load(std::memory_order_relaxed),
+                               tempo_bpm_.load(std::memory_order_relaxed)));
+}
+
+void Synth::updateLfo2Rate() noexcept {
+  lfo2_.setRateHz(synced_lfo_hz(lfo2_free_rate_hz_.load(std::memory_order_relaxed),
+                                lfo2_sync_enabled_.load(std::memory_order_relaxed),
+                                lfo2_sync_division_.load(std::memory_order_relaxed),
+                                tempo_bpm_.load(std::memory_order_relaxed)));
+}
+
+void Synth::setLfo2Rate(double hz) noexcept {
+  lfo2_free_rate_hz_.store(hz, std::memory_order_relaxed);
+  updateLfo2Rate();
+}
+
+void Synth::setLfo2SyncEnabled(bool enabled) noexcept {
+  lfo2_sync_enabled_.store(enabled, std::memory_order_relaxed);
+  updateLfo2Rate();
+}
+
+void Synth::setLfo2SyncDivision(int division) noexcept {
+  lfo2_sync_division_.store(division, std::memory_order_relaxed);
+  updateLfo2Rate();
+}
+
+double Synth::lfo2RateHz() const noexcept {
+  return lfo2_.rateHz();
+}
+
+void Synth::setLfo2Waveform(int waveform) noexcept {
+  lfo2_.setWaveform(waveform_from_int(waveform));
+}
+
+void Synth::setLfo2CurvePreset(int preset) noexcept {
+  apply_curve_preset(lfo2_, preset);
 }
 
 void Synth::setLfoWaveform(int waveform) noexcept {
-  LFO::Waveform wf = LFO::Waveform::Sine;
-  if (waveform == 1) wf = LFO::Waveform::Triangle;
-  else if (waveform == 2) wf = LFO::Waveform::Square;
-  else if (waveform == 3) wf = LFO::Waveform::Saw;
-  else if (waveform == 4) wf = LFO::Waveform::Custom;
-  lfo_.setWaveform(wf);
+  lfo_.setWaveform(waveform_from_int(waveform));
 }
 
 void Synth::setLfoCurvePreset(int preset) noexcept {
-  // 組み込みカーブ表。y は [0,1]。
-  switch (preset) {
-    case 1: {  // Up Ramp
-      const float xs[] = {0.0f, 1.0f};
-      const float ys[] = {0.0f, 1.0f};
-      lfo_.setCustomCurve(xs, ys, 2);
-      break;
-    }
-    case 2: {  // Wobble2 (2 dips)
-      const float xs[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
-      const float ys[] = {1.0f, 0.0f, 1.0f, 0.0f, 1.0f};
-      lfo_.setCustomCurve(xs, ys, 5);
-      break;
-    }
-    case 3: {  // Pulse (top half then drop)
-      const float xs[] = {0.0f, 0.5f, 0.5f, 1.0f};
-      const float ys[] = {1.0f, 1.0f, 0.0f, 0.0f};
-      lfo_.setCustomCurve(xs, ys, 4);
-      break;
-    }
-    case 4: {  // Sine-ish
-      const float xs[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
-      const float ys[] = {0.5f, 1.0f, 0.5f, 0.0f, 0.5f};
-      lfo_.setCustomCurve(xs, ys, 5);
-      break;
-    }
-    default: {  // 0: Down Ramp
-      const float xs[] = {0.0f, 1.0f};
-      const float ys[] = {1.0f, 0.0f};
-      lfo_.setCustomCurve(xs, ys, 2);
-      break;
-    }
-  }
-  lfo_.setWaveform(LFO::Waveform::Custom);
+  apply_curve_preset(lfo_, preset);
 }
 
 void Synth::setLfoDepth(double depth) noexcept {
@@ -572,6 +620,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
 
   for (std::uint32_t i = 0; i < frameCount; ++i) {
     const float lfo_raw = lfo_.tick();  // [-1, 1]。スロットごとに polarity を変えるため生値を保持。
+    const float lfo2_raw = lfo2_.tick();  // LFO2 (source=5)。位相を保つため毎サンプル進める。
     const float lfo_value = apply_lfo_polarity(lfo_raw, lfo_unipolar);  // 単一 dest 経路 (global polarity)
     const double lfo_mod = static_cast<double>(lfo_value) * lfo_depth;
 
@@ -590,11 +639,14 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
                           kOctaveRange, pitch_semitones_mod, cutoff_octaves_mod, vol_mod,
                           frame_pos_offset, pan_shift, drive_mod, warp_mod, sync_mod, fm_mod);
 
-    // mod スロット: source=Lfo の寄与を各宛先へ加算する。polarity はスロットごとに解決済み。
+    // mod スロット: グローバルソース (LFO1=1 / LFO2=5) の寄与を各宛先へ加算する。
+    // polarity はスロットごとに解決済み。per-voice ソース (Velocity/Env) は voice ループ側。
     for (std::size_t s = 0; s < kModSlots; ++s) {
-      if (mod_src[s] != 1) continue;  // 今は Lfo のみ
-      const double slot_lfo = static_cast<double>(apply_lfo_polarity(lfo_raw, mod_uni[s]));
-      const double sv = slot_lfo * mod_amt[s];
+      float raw;
+      if (mod_src[s] == 1) raw = lfo_raw;
+      else if (mod_src[s] == 5) raw = lfo2_raw;
+      else continue;
+      const double sv = static_cast<double>(apply_lfo_polarity(raw, mod_uni[s])) * mod_amt[s];
       apply_mod_destination(mod_dst[s], sv, num_frames_d, kPitchSemitoneRange, kOctaveRange,
                             pitch_semitones_mod, cutoff_octaves_mod, vol_mod, frame_pos_offset,
                             pan_shift, drive_mod, warp_mod, sync_mod, fm_mod);

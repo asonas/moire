@@ -478,6 +478,32 @@ TEST_CASE("Synth: mod source AmpEnv routed to cutoff changes output vs not route
   CHECK(meanAbsDiff > 0.01);
 }
 
+TEST_CASE("Synth: second LFO (source=5) routed to cutoff modulates the output") {
+  // LFO2 を別レートで設定し source=5 で Cutoff へ繋ぐと、繋がない場合と出力が変わる。
+  auto render = [](bool routeLfo2) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterType(0);
+    synth.setFilterCutoff(800.0);
+    synth.setLfo2Rate(7.0);  // LFO1 とは別レート
+    if (routeLfo2) synth.setModSlot(0, 5, 2, 0.7);  // LFO2 -> Cutoff
+    synth.setModSlotPolarity(0, 1);  // unipolar
+    synth.noteOn(69, 100);
+    std::vector<float> buf(4096, 0.0f), bufR(4096, 0.0f);
+    synth.renderFrames(4096, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto noRoute = render(false);
+  const auto routed = render(true);
+  bool differs = false;
+  for (std::size_t i = 0; i < noRoute.size(); ++i) {
+    if (std::abs(noRoute[i] - routed[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: mod source FilterEnv routed to drive changes output vs not routed") {
   // FilterEnv(4) を FilterDrive へ繋ぐか否かで出力が変わる。
   auto render = [](bool routeEnv) {
