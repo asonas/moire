@@ -2,6 +2,27 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## モジュレーションの接続ごと polarity・ソース拡張・スロット拡張 (WUB ベース Phase 2-7)
+
+- 2026-06-01 on `feature/mod-source-polarity`
+
+変更点:
+
+- **接続ごとの polarity**: mod スロットごとに polarity を持たせ、グローバル一括だった制約を解消
+  - `Synth::setModSlotPolarity(index, polarity)`。-1=継承 (グローバル追従, 既定) / 0=bipolar / 1=unipolar。ctor で全スロット -1 初期化
+  - `renderFrames` は生 LFO 値を一度だけ取得し、スロットごとに `apply_lfo_polarity` を解決。単一 LFO dest のレガシー経路は従来どおりグローバル polarity
+- **モジュレーションソースの拡張** (source: 0=None,1=LFO1,2=Velocity,3=AmpEnv,4=FilterEnv,5=LFO2)
+  - **Velocity** (per-voice 一定): noteOn で `velocity01` を格納し、ブロック先頭で voice ごとに各宛先へ畳み込み
+  - **AmpEnv / FilterEnv** (per-voice per-sample): voice ループ内で毎サンプルの env 値をソースに。`has_pervoice` で slow path を分岐し、LFO のみの fast path は不変
+  - **第二 LFO (LFO2)**: rate/waveform/カスタムカーブ/テンポ同期を独自保持するグローバルソース (BPM は LFO1 と共有)。波形変換・カーブプリセット・同期 Hz 算出を `waveform_from_int` / `apply_curve_preset` / `synced_lfo_hz` ヘルパーに抽出し LFO1/LFO2 で共用
+  - 変調値の導出を `derive()` ラムダへ集約し、LFO 経路と per-voice 経路で共用
+- **mod スロット数 4 → 8**: `kModSlots` を 8 に拡張し、窮屈さを解消。どのソースでも Pan を宛先にできるよう判定を一般化
+- ブリッジ/AudioEngine: `setModSlotPolarity`、`setLfo2Rate`/`setLfo2Waveform`/`setLfo2CurvePreset`/`setLfo2SyncEnabled`/`setLfo2SyncDivision`
+- UI: `ModMatrixPanel` を 8 行スクロール化し、各行に source ピッカー (LFO/Vel/AEnv/FEnv/LFO2) と polarity ピッカー (Inh/Bi/Uni) を追加 (行は `slotRow` ヘルパーへ分割)。`ModulationPanel` に LFO2 ブロック (波形/同期/レート) を追加し、onChange を各ブロックへ分散して型推論コストを抑制
+- WUB Bass パッチ更新: 原音に倣い**カットオフを bipolar** で上下スイープ (depth 0.6)、ドライブ/ワープ/シンク/FM の各スロットは接続ごとに **unipolar** へ分離。オフライン実測で finite / peak 0.76 / rms 0.68 / wobble 1.13 を確認
+- DSP テスト +6 (per-slot polarity 3 / velocity 2 / スロット拡張 1 / envelope 2 / LFO2 1 のうち代表)、iOS テスト +4 (`testModSlotPolarityChangesOutput` / `testModSlotVelocitySourceChangesOutputWithVelocity` / `testModSlotLfo2SourceChangesOutput` / `testModSlotEnvelopeSourceChangesOutput`)。DSP 全 green、iOS 全 40 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+- これでノート「WUB_Emerge Bass 再現に足りない機能」のモジュレーション中核 (接続ごと polarity・ソース拡張・スロット拡張) が完了。後続: カスタムカーブ手描き編集、オシレータ三基目/ノイズ/サブ、FX チェーン、プリセット保存
+
 ## オシレータ間 FM (WUB ベース Phase 2-6)
 
 - 2026-06-01 on `feature/osc-fm`
