@@ -8,14 +8,30 @@
 
 namespace moire {
 
+namespace {
+// 膝点 k = 0.5 - 0.5*amount*kBendRange を (0.255, 0.745) に収め degenerate を避ける。
+// phase_distort と warp_rate で共有する。
+constexpr double kBendRange = 0.49;
+}  // namespace
+
 double phase_distort(double phase, double amount) noexcept {
   if (amount == 0.0) return phase;
   // 膝点 k を amount で動かす区分線形 bend。[0,k]→[0,0.5], [k,1]→[0.5,1]。
   // k=0.5 で恒等。amount で k を端へ寄せ、波形の前半/後半を圧縮・伸長する。
-  constexpr double kBendRange = 0.49;  // k を (0.255, 0.745) に収め degenerate を避ける
   const double k = 0.5 - 0.5 * amount * kBendRange;
   return phase < k ? 0.5 * phase / k
                    : 0.5 + 0.5 * (phase - k) / (1.0 - k);
+}
+
+double warp_rate(double warp) noexcept {
+  // 膝の最大傾き。短い側の区間 (長さ k_min = 0.5 - 0.5*|warp|*kBendRange) を
+  // 出力 0.5 に写すので傾き = 0.5 / k_min = 1 / (1 - |warp|*kBendRange)。
+  const double a = std::abs(std::clamp(warp, -1.0, 1.0));
+  return 1.0 / (1.0 - a * kBendRange);
+}
+
+double mip_phase_rate(double inc, double ratio, double warp, double dpm) noexcept {
+  return std::abs(inc + dpm) * ratio * warp_rate(warp);
 }
 
 double sync_ratio(double amount) noexcept {
@@ -103,11 +119,15 @@ float WavetableVoice::processSample(const WavetableStore& store,
 
   const double sync_amt = std::clamp(sync, 0.0, 1.0);
   const double ratio = sync_ratio(sync_amt);
+  const double clamped_warp = std::clamp(warp, -1.0, 1.0);
 
   const double effective_phase_inc =
       phase_increment_.load(std::memory_order_relaxed) * pitch_factor;
-  // sync で読み出しレートが ratio 倍になるため、エイリアス低減のため mip 選択もスケールする。
-  const double phi_abs = std::abs(effective_phase_inc) * ratio;
+  // sync(ratio)・warp(膝の傾き)・FM(dpm) で読み出しレートが上がる分だけ
+  // mip 選択もスケールしてエイリアスを抑える。いずれも 0 で従来挙動と一致。
+  const double dpm = phase_mod - last_phase_mod_;
+  last_phase_mod_ = phase_mod;
+  const double phi_abs = mip_phase_rate(effective_phase_inc, ratio, clamped_warp, dpm);
   double level_f = 0.0;
   if (phi_abs > 0.0) {
     level_f = std::log2(static_cast<double>(kFrameSize) * phi_abs);
@@ -125,7 +145,6 @@ float WavetableVoice::processSample(const WavetableStore& store,
   const std::size_t f1 = std::min(f0 + 1, snap.num_frames - 1);
   const float fblend = static_cast<float>(effective_frame - static_cast<double>(f0));
 
-  const double clamped_warp = std::clamp(warp, -1.0, 1.0);
   // FM: 位相変調オフセットを加えて [0,1) にラップする。phase_mod=0 は恒等。
   double pm_phase = phase_ + phase_mod;
   pm_phase -= std::floor(pm_phase);

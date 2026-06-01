@@ -19,6 +19,66 @@ TEST_CASE("sync_ratio: 1 at amount 0, monotonic increasing to kSyncMax at amount
   CHECK(moire::sync_ratio(1.0) > 1.0);
 }
 
+TEST_CASE("warp_rate: 1 at warp 0 (no correction)") {
+  CHECK(moire::warp_rate(0.0) == doctest::Approx(1.0));
+}
+
+TEST_CASE("warp_rate: symmetric in sign") {
+  for (double w : {0.2, 0.5, 0.8, 1.0}) {
+    CHECK(moire::warp_rate(w) == doctest::Approx(moire::warp_rate(-w)));
+  }
+}
+
+TEST_CASE("warp_rate: monotonic increasing in |warp| and > 1 at extremes") {
+  double prev = moire::warp_rate(0.0);
+  for (double w = 0.05; w <= 1.0; w += 0.05) {
+    const double r = moire::warp_rate(w);
+    CHECK(r >= prev);
+    prev = r;
+  }
+  CHECK(moire::warp_rate(1.0) > 1.0);
+  CHECK(moire::warp_rate(-1.0) > 1.0);
+}
+
+TEST_CASE("warp_rate: matches the steepest slope of phase_distort knee") {
+  // phase_distort の膝の最大傾き = warp_rate。数値微分で最大傾きを測り一致を確認する。
+  for (double w : {0.3, 0.6, 0.9}) {
+    constexpr double h = 1e-6;
+    double max_slope = 0.0;
+    for (double p = h; p < 1.0 - h; p += 0.001) {
+      const double slope =
+          (moire::phase_distort(p + h, w) - moire::phase_distort(p - h, w)) / (2.0 * h);
+      max_slope = std::max(max_slope, slope);
+    }
+    CHECK(moire::warp_rate(w) == doctest::Approx(max_slope).epsilon(0.01));
+  }
+}
+
+TEST_CASE("mip_phase_rate: warp 0 and no FM equals |inc| * ratio") {
+  const double inc = 0.01;
+  const double ratio = moire::sync_ratio(0.5);
+  CHECK(moire::mip_phase_rate(inc, ratio, 0.0, 0.0) ==
+        doctest::Approx(std::abs(inc) * ratio));
+}
+
+TEST_CASE("mip_phase_rate: deeper warp raises the rate (harder band-limit)") {
+  const double inc = 0.01;
+  const double base = moire::mip_phase_rate(inc, 1.0, 0.0, 0.0);
+  CHECK(moire::mip_phase_rate(inc, 1.0, 0.5, 0.0) > base);
+  CHECK(moire::mip_phase_rate(inc, 1.0, 0.9, 0.0) >
+        moire::mip_phase_rate(inc, 1.0, 0.5, 0.0));
+}
+
+TEST_CASE("mip_phase_rate: FM (dpm) adds to instantaneous rate via |inc + dpm|") {
+  const double inc = 0.01;
+  // 正方向の dpm はレートを上げる
+  CHECK(moire::mip_phase_rate(inc, 1.0, 0.0, 0.005) >
+        moire::mip_phase_rate(inc, 1.0, 0.0, 0.0));
+  // inc + dpm が負になっても magnitude で評価する (対称)
+  CHECK(moire::mip_phase_rate(inc, 1.0, 0.0, -0.03) ==
+        doctest::Approx(std::abs(inc - 0.03)));
+}
+
 TEST_CASE("phase_sync: amount 0 is identity") {
   for (double p = 0.0; p < 1.0; p += 0.05) {
     CHECK(moire::phase_sync(p, 0.0) == doctest::Approx(p));
@@ -143,6 +203,28 @@ TEST_CASE("WavetableVoice: read phase wrapping to exactly 1.0 stays in range") {
   const float out = v.processSample(store, 1.0, 0.0, 0.0, 0.0, -1e-18);
   CHECK(std::isfinite(out));
   CHECK(std::abs(out) <= 1.001f);
+}
+
+TEST_CASE("WavetableVoice: fast deep FM stays finite and bounded (mip rate uses dpm)") {
+  // 高い搬送波に速く深い phase_mod を与えても、dpm を勘案した mip 選択が
+  // 破綻せず出力は有限かつ table 振幅の範囲に収まる。
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  moire::WavetableVoice v;
+  v.setSampleRate(48000.0);
+  v.setFrequency(6000.0);  // 高い搬送波
+
+  double mod_phase = 0.0;
+  const double mod_inc = 3000.0 / 48000.0;  // 速いモジュレータ
+  for (int i = 0; i < 4096; ++i) {
+    const double pm = 0.4 * std::sin(2.0 * M_PI * mod_phase);  // 深い FM
+    mod_phase += mod_inc;
+    const float out = v.processSample(store, 1.0, 0.0, 0.0, 0.0, pm);
+    CHECK(std::isfinite(out));
+    CHECK(std::abs(out) <= 1.001f);
+  }
 }
 
 TEST_CASE("WavetableVoice: phase warp adds harmonics to a sine table") {

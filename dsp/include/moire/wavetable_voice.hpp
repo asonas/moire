@@ -13,6 +13,16 @@ namespace moire {
 // amount は bipolar [-1, 1]、0 で恒等 (k=0.5)。基本周期 (周波数) は変えない。
 double phase_distort(double phase, double amount) noexcept;
 
+// phase_distort の膝の最大傾き = warp による局所読み出しレート倍率のピーク。
+// warp=0 で 1.0、|warp| が大きいほど > 1。mip 選択のエイリアス補正に使う (符号対称)。
+double warp_rate(double warp) noexcept;
+
+// mip 選択に渡す実効読み出しレート magnitude。
+// sync(ratio)・warp(warp_rate)・FM(dpm = phase_mod の前サンプルからの差分) を勘案し、
+// 瞬間読み出し位相の進み |inc + dpm| * ratio * warp_rate(warp) を返す。
+// warp=0・ratio=1・dpm=0 で |inc| と一致 (従来挙動)。
+double mip_phase_rate(double inc, double ratio, double warp, double dpm) noexcept;
+
 // ハードシンク (Serum kSync 相当)。amount unipolar [0,1] を読み出しレート倍率に写す。
 // amount<=0 で 1 (恒等)、amount=1 で最大倍率。
 double sync_ratio(double amount) noexcept;
@@ -70,6 +80,7 @@ public:
 private:
   double sample_rate_ = 48000.0;
   double phase_ = 0.0;
+  double last_phase_mod_ = 0.0;  // 前サンプルの phase_mod。FM の瞬間レート (dpm) 算出用。
   std::atomic<double> phase_increment_{0.0};
   std::atomic<double> frame_position_{0.0};
   std::atomic<double> phase_warp_{0.0};
