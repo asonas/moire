@@ -13,6 +13,8 @@
 #include "moire/scope_capture.hpp"
 #include "moire/wavetable_store.hpp"
 #include "moire/wavetable_voice.hpp"
+#include "moire/noise_source.hpp"
+#include "moire/sub_oscillator.hpp"
 
 namespace moire {
 
@@ -140,6 +142,17 @@ class Synth {
   void setOsc1Sync(double sync) noexcept;
   void setOsc2Sync(double sync) noexcept;
 
+  // 第三 WT オシレータ / ノイズ / サブオシ (main thread)。
+  void setOsc3Enabled(bool enabled) noexcept;
+  void setOsc3Detune(double semitones) noexcept;
+  void setOsc3Level(double level) noexcept;
+  void setOsc3Warp(double warp) noexcept;
+  void setOsc3Sync(double sync) noexcept;
+  void setOsc3FramePosition(double position) noexcept;
+  void setNoiseLevel(double level) noexcept;
+  void setSubLevel(double level) noexcept;
+  void setSubWaveform(int waveform) noexcept;  // 0=Sine, 1=Square
+
   // オシレータ間 FM (kFM_OSC2)。osc2 → osc1 の位相変調量 [0, 1]。0 = FM なし。
   void setFmAmount(double amount) noexcept;
 
@@ -172,6 +185,9 @@ class Synth {
   struct VoiceSlot {
     WavetableVoice voice;   // Osc 1
     WavetableVoice voice2;  // Osc 2
+    WavetableVoice voice3;  // Osc 3
+    NoiseSource noise;
+    SubOscillator sub;
     Envelope envelope;
     Envelope filter_env;
     Filter filter;
@@ -212,6 +228,14 @@ class Synth {
   std::atomic<double> osc1_sync_{0.0};
   std::atomic<double> osc2_sync_{0.0};
   std::atomic<double> fm_amount_{0.0};
+  std::atomic<bool> osc3_enabled_{false};
+  std::atomic<double> osc3_detune_semitones_{0.0};
+  std::atomic<double> osc3_level_{0.0};
+  std::atomic<double> osc3_warp_{0.0};
+  std::atomic<double> osc3_sync_{0.0};
+  std::atomic<double> noise_level_{0.0};
+  std::atomic<double> sub_level_{0.0};
+  std::atomic<int> sub_waveform_{0};
 
   WavetableStore store_;
   double sample_rate_ = 48000.0;

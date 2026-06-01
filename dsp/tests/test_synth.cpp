@@ -1677,3 +1677,81 @@ TEST_CASE("Synth: loopback custom curve renders finite non-silent audio") {
   }
   CHECK(energy > 0.0);  // 非無音
 }
+
+TEST_CASE("Synth: osc3 enabled changes output") {
+  auto render = [](bool osc3) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setOsc3Enabled(osc3);
+    synth.setOsc3Level(1.0);
+    synth.setOsc3Detune(7.0);
+    synth.noteOn(57, 100);
+    std::vector<float> l(2048), r(2048);
+    synth.renderFrames(2048, l.data(), r.data());
+    return l;
+  };
+  const auto off = render(false);
+  const auto on = render(true);
+  double diff = 0.0;
+  for (std::size_t i = 0; i < off.size(); ++i) diff += std::abs(off[i] - on[i]);
+  CHECK(diff > 1e-3);
+}
+
+TEST_CASE("Synth: noise level changes output") {
+  auto render = [](double noise) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setNoiseLevel(noise);
+    synth.noteOn(57, 100);
+    std::vector<float> l(2048), r(2048);
+    synth.renderFrames(2048, l.data(), r.data());
+    return l;
+  };
+  const auto dry = render(0.0);
+  const auto noisy = render(0.5);
+  double diff = 0.0;
+  for (std::size_t i = 0; i < dry.size(); ++i) diff += std::abs(dry[i] - noisy[i]);
+  CHECK(diff > 1e-3);
+}
+
+TEST_CASE("Synth: sub level changes output") {
+  auto render = [](double sub) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setSubLevel(sub);
+    synth.setSubWaveform(0);  // Sine
+    synth.noteOn(57, 100);
+    std::vector<float> l(2048), r(2048);
+    synth.renderFrames(2048, l.data(), r.data());
+    return l;
+  };
+  const auto dry = render(0.0);
+  const auto withSub = render(0.6);
+  double diff = 0.0;
+  for (std::size_t i = 0; i < dry.size(); ++i) diff += std::abs(dry[i] - withSub[i]);
+  CHECK(diff > 1e-3);
+}
+
+TEST_CASE("Synth: all generators render finite non-silent audio") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);
+  synth.setOsc2Enabled(true); synth.setOsc2Level(0.5);
+  synth.setOsc3Enabled(true); synth.setOsc3Level(0.5); synth.setOsc3Detune(12.0);
+  synth.setNoiseLevel(0.2);
+  synth.setSubLevel(0.5); synth.setSubWaveform(1);
+  synth.noteOn(45, 110);
+  const std::size_t n = 96000;
+  std::vector<float> l(n), r(n);
+  synth.renderFrames(static_cast<std::uint32_t>(n), l.data(), r.data());
+  double energy = 0.0;
+  for (std::size_t i = 0; i < n; ++i) { CHECK(std::isfinite(l[i])); energy += l[i] * l[i]; }
+  CHECK(energy > 0.0);
+}

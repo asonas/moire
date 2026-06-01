@@ -116,9 +116,14 @@ Synth::Synth() {
   for (auto& p : mod_polarity_) p.store(-1, std::memory_order_relaxed);  // 既定: グローバル継承
   lfo_.setSampleRate(sample_rate_);
   lfo2_.setSampleRate(sample_rate_);
+  std::uint32_t noise_seed = 1u;
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.voice2.setSampleRate(sample_rate_);
+    slot.voice3.setSampleRate(sample_rate_);
+    slot.sub.setSampleRate(sample_rate_);
+    slot.noise.seed(noise_seed * 2654435761u + 1u);  // voice ごとに無相関
+    ++noise_seed;
     slot.envelope.setSampleRate(sample_rate_);
     slot.filter_env.setSampleRate(sample_rate_);
     slot.filter.setSampleRate(sample_rate_);
@@ -132,6 +137,8 @@ void Synth::setSampleRate(double sr) noexcept {
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
     slot.voice2.setSampleRate(sample_rate_);
+    slot.voice3.setSampleRate(sample_rate_);
+    slot.sub.setSampleRate(sample_rate_);
     slot.envelope.setSampleRate(sample_rate_);
     slot.filter_env.setSampleRate(sample_rate_);
     slot.filter.setSampleRate(sample_rate_);
@@ -143,6 +150,7 @@ void Synth::loadWavetable(std::span<const float> data, std::size_t num_frames) n
   for (auto& slot : voices_) {
     slot.voice.setFramePosition(0.0);
     slot.voice2.setFramePosition(0.0);
+    slot.voice3.setFramePosition(0.0);
   }
 }
 
@@ -200,6 +208,47 @@ void Synth::setOsc2Sync(double sync) noexcept {
   const double clamped = std::clamp(sync, 0.0, 1.0);
   osc2_sync_.store(clamped, std::memory_order_relaxed);
   for (auto& slot : voices_) slot.voice2.setSyncAmount(sync);
+}
+
+void Synth::setOsc3Enabled(bool enabled) noexcept {
+  osc3_enabled_.store(enabled, std::memory_order_relaxed);
+}
+
+void Synth::setOsc3Detune(double semitones) noexcept {
+  osc3_detune_semitones_.store(std::clamp(semitones, -24.0, 24.0), std::memory_order_relaxed);
+}
+
+void Synth::setOsc3Level(double level) noexcept {
+  osc3_level_.store(std::clamp(level, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+void Synth::setOsc3Warp(double warp) noexcept {
+  const double clamped = std::clamp(warp, -1.0, 1.0);
+  osc3_warp_.store(clamped, std::memory_order_relaxed);
+  for (auto& slot : voices_) slot.voice3.setPhaseWarp(warp);
+}
+
+void Synth::setOsc3Sync(double sync) noexcept {
+  const double clamped = std::clamp(sync, 0.0, 1.0);
+  osc3_sync_.store(clamped, std::memory_order_relaxed);
+  for (auto& slot : voices_) slot.voice3.setSyncAmount(sync);
+}
+
+void Synth::setOsc3FramePosition(double position) noexcept {
+  for (auto& slot : voices_) slot.voice3.setFramePosition(position);
+}
+
+void Synth::setNoiseLevel(double level) noexcept {
+  noise_level_.store(std::clamp(level, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+void Synth::setSubLevel(double level) noexcept {
+  sub_level_.store(std::clamp(level, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+void Synth::setSubWaveform(int waveform) noexcept {
+  sub_waveform_.store(waveform, std::memory_order_relaxed);
+  for (auto& slot : voices_) slot.sub.setWaveform(waveform);
 }
 
 void Synth::setFmAmount(double amount) noexcept {
@@ -492,6 +541,11 @@ void Synth::noteOn(int midi, int velocity) noexcept {
     slot.velocity01 = velocity01;
     slot.voice.setFrequency(hz);
     slot.voice2.setFrequency(hz);
+    slot.voice3.setFrequency(hz);
+    slot.sub.setSampleRate(sample_rate_);
+    slot.sub.setWaveform(sub_waveform_.load(std::memory_order_relaxed));
+    slot.sub.setFrequency(hz * 0.5);
+    slot.sub.reset();
     slot.envelope.noteOn();
     slot.filter_env.noteOn();
     slot.active.store(true, std::memory_order_release);
@@ -545,6 +599,14 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
 
   const double osc1_pitch_factor_base = std::pow(2.0, osc1_detune / 12.0);
   const double osc2_pitch_factor_base = std::pow(2.0, osc2_detune / 12.0);
+  const bool osc3_enabled = osc3_enabled_.load(std::memory_order_relaxed);
+  const double osc3_level = osc3_level_.load(std::memory_order_relaxed);
+  const double base_osc3_warp = osc3_warp_.load(std::memory_order_relaxed);
+  const double base_osc3_sync = osc3_sync_.load(std::memory_order_relaxed);
+  const double osc3_detune = osc3_detune_semitones_.load(std::memory_order_relaxed);
+  const double osc3_pitch_factor_base = std::pow(2.0, osc3_detune / 12.0);
+  const double noise_level = noise_level_.load(std::memory_order_relaxed);
+  const double sub_level = sub_level_.load(std::memory_order_relaxed);
 
   switch (dist_mode_.load(std::memory_order_relaxed)) {
     case 1: distortion_.setMode(Distortion::Mode::Soft); break;
@@ -606,6 +668,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
   struct DerivedMods {
     double osc1_pitch_factor;
     double osc2_pitch_factor;
+    double osc3_pitch_factor;
     float vol_factor;
     double cutoff_lfo_octaves;
     double modulated_drive;
@@ -621,6 +684,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     return DerivedMods{
         lfo_pitch_factor * osc1_pitch_factor_base,
         lfo_pitch_factor * osc2_pitch_factor_base,
+        lfo_pitch_factor * osc3_pitch_factor_base,
         static_cast<float>(1.0 + vol * 0.5),
         cutoff_oct,
         std::clamp(base_drive + drive, 0.0, 1.0),
@@ -730,6 +794,16 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
         osc2_sum += sample2 * static_cast<float>(osc2_level) * slot.cluster_gain;
         mixed += sample2 * static_cast<float>(osc2_level);
       }
+      if (osc3_enabled) {
+        const float sample3 = slot.voice3.processSample(store_, m.osc3_pitch_factor,
+                                                         m.frame_pos_offset, base_osc3_warp,
+                                                         base_osc3_sync);
+        mixed += sample3 * static_cast<float>(osc3_level);
+      }
+      if (noise_level > 0.0) {
+        mixed += slot.noise.tick() * static_cast<float>(noise_level);
+      }
+      mixed += slot.sub.tick() * static_cast<float>(sub_level);
       const float raw = mixed * env_level * slot.cluster_gain * m.vol_factor;
 
       const double total_cutoff_octaves =
