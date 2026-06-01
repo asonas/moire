@@ -75,7 +75,9 @@ class Synth {
     FilterDrive = 6,
     OscWarp = 7,
     OscSync = 8,
-    FmAmount = 9
+    FmAmount = 9,
+    Osc3Warp = 10,
+    Osc3Sync = 11
   };
 
   // LFO (main thread)

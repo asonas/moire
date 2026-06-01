@@ -26,7 +26,8 @@ inline void apply_mod_destination(int dest, double mod, double num_frames_d, dou
                                   double& cutoff_octaves_mod, double& vol_mod,
                                   double& frame_pos_offset, float& pan_shift,
                                   double& drive_mod, double& warp_mod,
-                                  double& sync_mod, double& fm_mod) noexcept {
+                                  double& sync_mod, double& fm_mod,
+                                  double& osc3_warp_mod, double& osc3_sync_mod) noexcept {
   switch (dest) {
     case 1: pitch_semitones_mod += mod * pitch_range; break;
     case 2: cutoff_octaves_mod += mod * oct_range; break;
@@ -37,6 +38,8 @@ inline void apply_mod_destination(int dest, double mod, double num_frames_d, dou
     case 7: warp_mod += mod; break;
     case 8: sync_mod += mod; break;
     case 9: fm_mod += mod; break;
+    case 10: osc3_warp_mod += mod; break;
+    case 11: osc3_sync_mod += mod; break;
     default: break;
   }
 }
@@ -649,6 +652,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
   std::array<double, kNumVoices> vel_pitch{}, vel_cutoff{}, vel_vol{}, vel_frame{};
   std::array<float, kNumVoices> vel_pan{};
   std::array<double, kNumVoices> vel_drive{}, vel_warp{}, vel_sync{}, vel_fm{};
+  std::array<double, kNumVoices> vel_osc3_warp{}, vel_osc3_sync{};
   if (has_vel) {
     for (std::size_t v = 0; v < kNumVoices; ++v) {
       auto& slot = voices_[v];
@@ -659,7 +663,8 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
         const double sval = static_cast<double>(apply_lfo_polarity(vel_raw, mod_uni[s])) * mod_amt[s];
         apply_mod_destination(mod_dst[s], sval, num_frames_d, kPitchSemitoneRange, kOctaveRange,
                               vel_pitch[v], vel_cutoff[v], vel_vol[v], vel_frame[v], vel_pan[v],
-                              vel_drive[v], vel_warp[v], vel_sync[v], vel_fm[v]);
+                              vel_drive[v], vel_warp[v], vel_sync[v], vel_fm[v],
+                              vel_osc3_warp[v], vel_osc3_sync[v]);
       }
     }
   }
@@ -675,11 +680,14 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     double modulated_osc1_warp;
     double modulated_osc1_sync;
     double modulated_fm;
+    double modulated_osc3_warp;
+    double modulated_osc3_sync;
     double frame_pos_offset;
     float pan_shift;
   };
   auto derive = [&](double pitch_semi, double cutoff_oct, double vol, double frame_off, float pan_sh,
-                    double drive, double warp, double sync, double fm) -> DerivedMods {
+                    double drive, double warp, double sync, double fm,
+                    double osc3_warp, double osc3_sync) -> DerivedMods {
     const double lfo_pitch_factor = std::pow(2.0, pitch_semi / 12.0);
     return DerivedMods{
         lfo_pitch_factor * osc1_pitch_factor_base,
@@ -691,6 +699,8 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
         std::clamp(base_osc1_warp + warp, -1.0, 1.0),
         std::clamp(base_osc1_sync + sync, 0.0, 1.0),
         std::clamp(base_fm + fm, 0.0, 1.0),
+        std::clamp(base_osc3_warp + osc3_warp, -1.0, 1.0),
+        std::clamp(base_osc3_sync + osc3_sync, 0.0, 1.0),
         frame_off,
         pan_sh};
   };
@@ -711,10 +721,13 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     double warp_mod = 0.0;
     double sync_mod = 0.0;
     double fm_mod = 0.0;
+    double osc3_warp_mod = 0.0;
+    double osc3_sync_mod = 0.0;
 
     apply_mod_destination(static_cast<int>(lfo_dest), lfo_mod, num_frames_d, kPitchSemitoneRange,
                           kOctaveRange, pitch_semitones_mod, cutoff_octaves_mod, vol_mod,
-                          frame_pos_offset, pan_shift, drive_mod, warp_mod, sync_mod, fm_mod);
+                          frame_pos_offset, pan_shift, drive_mod, warp_mod, sync_mod, fm_mod,
+                          osc3_warp_mod, osc3_sync_mod);
 
     // mod スロット: グローバルソース (LFO1=1 / LFO2=5) の寄与を各宛先へ加算する。
     // polarity はスロットごとに解決済み。per-voice ソース (Velocity/Env) は voice ループ側。
@@ -726,13 +739,14 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
       const double sv = static_cast<double>(apply_lfo_polarity(raw, mod_uni[s])) * mod_amt[s];
       apply_mod_destination(mod_dst[s], sv, num_frames_d, kPitchSemitoneRange, kOctaveRange,
                             pitch_semitones_mod, cutoff_octaves_mod, vol_mod, frame_pos_offset,
-                            pan_shift, drive_mod, warp_mod, sync_mod, fm_mod);
+                            pan_shift, drive_mod, warp_mod, sync_mod, fm_mod,
+                            osc3_warp_mod, osc3_sync_mod);
     }
 
     // LFO 経路のみの派生値。velocity ソースが無い voice はこれを共用する (fast path)。
     const DerivedMods shared = derive(pitch_semitones_mod, cutoff_octaves_mod, vol_mod,
                                       frame_pos_offset, pan_shift, drive_mod, warp_mod,
-                                      sync_mod, fm_mod);
+                                      sync_mod, fm_mod, osc3_warp_mod, osc3_sync_mod);
 
     float sum_l = 0.0f;
     float sum_r = 0.0f;
@@ -757,6 +771,8 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
         double a_warp = warp_mod + vel_warp[v];
         double a_sync = sync_mod + vel_sync[v];
         double a_fm = fm_mod + vel_fm[v];
+        double a_osc3_warp = osc3_warp_mod + vel_osc3_warp[v];
+        double a_osc3_sync = osc3_sync_mod + vel_osc3_sync[v];
         if (has_env) {
           for (std::size_t s = 0; s < kModSlots; ++s) {
             float envv;
@@ -767,10 +783,11 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
                 static_cast<double>(apply_lfo_polarity(2.0f * envv - 1.0f, mod_uni[s])) * mod_amt[s];
             apply_mod_destination(mod_dst[s], sval, num_frames_d, kPitchSemitoneRange, kOctaveRange,
                                   a_pitch, a_cutoff, a_vol, a_frame, a_pan, a_drive, a_warp, a_sync,
-                                  a_fm);
+                                  a_fm, a_osc3_warp, a_osc3_sync);
           }
         }
-        m = derive(a_pitch, a_cutoff, a_vol, a_frame, a_pan, a_drive, a_warp, a_sync, a_fm);
+        m = derive(a_pitch, a_cutoff, a_vol, a_frame, a_pan, a_drive, a_warp, a_sync, a_fm,
+                   a_osc3_warp, a_osc3_sync);
       } else {
         m = shared;
       }
@@ -796,8 +813,9 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
       }
       if (osc3_enabled) {
         const float sample3 = slot.voice3.processSample(store_, m.osc3_pitch_factor,
-                                                         m.frame_pos_offset, base_osc3_warp,
-                                                         base_osc3_sync);
+                                                         m.frame_pos_offset,
+                                                         m.modulated_osc3_warp,
+                                                         m.modulated_osc3_sync);
         mixed += sample3 * static_cast<float>(osc3_level);
       }
       if (noise_level > 0.0) {

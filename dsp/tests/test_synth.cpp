@@ -1755,3 +1755,47 @@ TEST_CASE("Synth: all generators render finite non-silent audio") {
   for (std::size_t i = 0; i < n; ++i) { CHECK(std::isfinite(l[i])); energy += l[i] * l[i]; }
   CHECK(energy > 0.0);
 }
+
+TEST_CASE("Synth: mod slot Lfo->Osc3Warp modulates output") {
+  auto render = [](bool route) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setOsc3Enabled(true); synth.setOsc3Level(1.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoPolarity(1);  // unipolar
+    if (route) synth.setModSlot(0, 1, 10, 0.8);  // Lfo -> Osc3Warp
+    synth.noteOn(57, 100);
+    std::vector<float> l(2048), r(2048);
+    synth.renderFrames(2048, l.data(), r.data());
+    return l;
+  };
+  const auto noMod = render(false);
+  const auto warpMod = render(true);
+  double diff = 0.0;
+  for (std::size_t i = 0; i < noMod.size(); ++i) diff += std::abs(noMod[i] - warpMod[i]);
+  CHECK(diff > 1e-3);
+}
+
+TEST_CASE("Synth: mod slot Lfo->Osc3Sync modulates output") {
+  auto render = [](bool route) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setOsc3Enabled(true); synth.setOsc3Level(1.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoPolarity(1);
+    if (route) synth.setModSlot(0, 1, 11, 0.8);  // Lfo -> Osc3Sync
+    synth.noteOn(57, 100);
+    std::vector<float> l(2048), r(2048);
+    synth.renderFrames(2048, l.data(), r.data());
+    return l;
+  };
+  const auto noMod = render(false);
+  const auto syncMod = render(true);
+  double diff = 0.0;
+  for (std::size_t i = 0; i < noMod.size(); ++i) diff += std::abs(noMod[i] - syncMod[i]);
+  CHECK(diff > 1e-3);
+}
