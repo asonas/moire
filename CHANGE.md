@@ -2,6 +2,22 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## オシレータの位相歪み (WUB ベース Phase 2-4)
+
+- 2026-06-01 on `feature/osc-warp`
+
+変更点:
+
+- WavetableOscillator に**位相歪み (Phase Distortion / Serum kPD_OSC 相当)** を追加。Serum プリセットの「うねりながら倍音が変化する」感触に直結する最大の差分の第一歩 (ハードシンク `kSync`・FM `kFM_OSC2` は後続)
+  - 純粋関数 `phase_distort(phase, amount)`: CZ スタイルの膝点 bend。amount=0 で恒等、単調増加で [0,1] を保つ。波形の読み出しポインタを歪ませて倍音を足す (基本周期＝周波数は不変)
+  - `WavetableVoice::setPhaseWarp` [-1,1]、processSample の index 計算前に適用。warp を明示的に渡す 4 引数 processSample オーバーロードを追加 (LFO / mod matrix 変調用)
+  - `Synth::setOsc1Warp`/`setOsc2Warp` + base atomic。mod マトリクス宛先に **OscWarp (dest=7)** を追加 (`apply_mod_destination` case 7)。OscWarp mod は osc1 (PD リード) に適用
+- ブリッジ: `MoireDSPKernel.setOsc1Warp(_:)`/`setOsc2Warp(_:)`、`AudioEngine` 経由で露出
+- UI: `OscillatorPanel` の各 osc 行に Warp ノブ、`ModMatrixPanel` の宛先に "Warp" を追加
+- WUB Bass パッチに適用: osc1 base warp 0.3 + 同じ LFO を mod スロット 1 経由で OscWarp にも送り (amount 0.4)、カットオフ開閉に同期して倍音が動く
+- DSP テスト +10 (phase_distort 2 / WavetableVoice 6 / synth 2)、iOS テスト +2 (`testOsc1WarpChangesOutput` / `testModMatrixOscWarpDestinationChangesOutput`)。DSP 全 green、iOS 全 32 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+- 後続: ハードシンク・FM、mod ソース拡張 (複数 LFO / エンベロープ / velocity)
+
 ## フィルタドライブ (WUB ベース Phase 2-3)
 
 - 2026-06-01 on `feature/filter-drive`
