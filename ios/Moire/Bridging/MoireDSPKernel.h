@@ -50,6 +50,15 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 // ハードシンク (kSync) [0, 1]。0 = シンクなし。
 - (void)setOsc1Sync:(double)sync NS_SWIFT_NAME(setOsc1Sync(_:));
 - (void)setOsc2Sync:(double)sync NS_SWIFT_NAME(setOsc2Sync(_:));
+- (void)setOsc3Enabled:(BOOL)enabled NS_SWIFT_NAME(setOsc3Enabled(_:));
+- (void)setOsc3Detune:(double)semitones NS_SWIFT_NAME(setOsc3Detune(_:));
+- (void)setOsc3Level:(double)level NS_SWIFT_NAME(setOsc3Level(_:));
+- (void)setOsc3Warp:(double)warp NS_SWIFT_NAME(setOsc3Warp(_:));
+- (void)setOsc3Sync:(double)sync NS_SWIFT_NAME(setOsc3Sync(_:));
+- (void)setOsc3FramePosition:(double)position NS_SWIFT_NAME(setOsc3FramePosition(_:));
+- (void)setNoiseLevel:(double)level NS_SWIFT_NAME(setNoiseLevel(_:));
+- (void)setSubLevel:(double)level NS_SWIFT_NAME(setSubLevel(_:));
+- (void)setSubWaveform:(int)waveform NS_SWIFT_NAME(setSubWaveform(_:));
 // オシレータ間 FM (kFM_OSC2)。osc2 → osc1 [0, 1]。0 = FM なし。
 - (void)setFmAmount:(double)amount NS_SWIFT_NAME(setFmAmount(_:));
 

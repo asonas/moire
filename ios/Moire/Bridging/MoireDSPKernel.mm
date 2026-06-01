@@ -92,6 +92,15 @@
 - (void)setOsc2Warp:(double)warp { _synth->setOsc2Warp(warp); }
 - (void)setOsc1Sync:(double)sync { _synth->setOsc1Sync(sync); }
 - (void)setOsc2Sync:(double)sync { _synth->setOsc2Sync(sync); }
+- (void)setOsc3Enabled:(BOOL)enabled { _synth->setOsc3Enabled(enabled); }
+- (void)setOsc3Detune:(double)semitones { _synth->setOsc3Detune(semitones); }
+- (void)setOsc3Level:(double)level { _synth->setOsc3Level(level); }
+- (void)setOsc3Warp:(double)warp { _synth->setOsc3Warp(warp); }
+- (void)setOsc3Sync:(double)sync { _synth->setOsc3Sync(sync); }
+- (void)setOsc3FramePosition:(double)position { _synth->setOsc3FramePosition(position); }
+- (void)setNoiseLevel:(double)level { _synth->setNoiseLevel(level); }
+- (void)setSubLevel:(double)level { _synth->setSubLevel(level); }
+- (void)setSubWaveform:(int)waveform { _synth->setSubWaveform(waveform); }
 - (void)setFmAmount:(double)amount { _synth->setFmAmount(amount); }
 
 - (NSUInteger)numFrames {
