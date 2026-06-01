@@ -237,6 +237,34 @@ TEST_CASE("Synth: two mod slots route the LFO to multiple destinations at once")
   CHECK(differs);
 }
 
+TEST_CASE("Synth: mod slot Lfo->FilterDrive modulates the output") {
+  // base drive 0 のまま、LFO を FilterDrive (dest=6) へルーティングすると、
+  // ワブルに合わせて入力段の飽和量が揺れ、出力が変化する。
+  auto render = [](bool routeDrive) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterType(0);  // LPF
+    synth.setFilterCutoff(15000.0);
+    synth.setFilterResonance(0.707);
+    synth.setLfoRate(5.0);
+    synth.setLfoPolarity(1);  // unipolar → drive が [0, amount] で揺れる
+    if (routeDrive) synth.setModSlot(0, 1, 6, 1.0);  // Lfo -> FilterDrive
+    synth.noteOn(69, 127);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto noDrive = render(false);
+  const auto driveMod = render(true);
+  bool differs = false;
+  for (std::size_t i = 0; i < noDrive.size(); ++i) {
+    if (std::abs(noDrive[i] - driveMod[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: all mod slots None leaves output unchanged") {
   auto render = [](bool touchSlots) {
     moire::Synth synth;

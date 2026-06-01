@@ -69,14 +69,15 @@ class Synth {
     Cutoff = 2,
     Volume = 3,
     FramePosition = 4,
-    Pan = 5
+    Pan = 5,
+    FilterDrive = 6
   };
 
   // LFO (main thread)
   void setLfoRate(double hz) noexcept;
   void setLfoWaveform(int waveform) noexcept;  // 0=Sine, 1=Triangle, 2=Square, 3=Saw, 4=Custom
   void setLfoDepth(double depth) noexcept;     // clamp [0, 1]
-  void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition, 5=Pan
+  void setLfoDestination(int dest) noexcept;   // 0=None, 1=Pitch, 2=Cutoff, 3=Volume, 4=FramePosition, 5=Pan, 6=FilterDrive
 
   // カスタムカーブのプリセットを選び、LFO 波形を Custom にする (main thread)。
   // 0=Down Ramp, 1=Up Ramp, 2=Wobble2, 3=Pulse, 4=Sine-ish。
@@ -94,7 +95,7 @@ class Synth {
 
   // Mod マトリクス (main thread)。1 ソースを複数宛先へ amount 付きでルーティングする。
   // index は [0, kModSlots)。source: 0=None, 1=Lfo。
-  // destination: 0=None,1=Pitch,2=Cutoff,3=Volume,4=FramePosition,5=Pan。amount は [-1, 1]。
+  // destination: 0=None,1=Pitch,2=Cutoff,3=Volume,4=FramePosition,5=Pan,6=FilterDrive。amount は [-1, 1]。
   // 既存の単一 LFO dest / filter env と並存 (加算)。全スロット None で挙動不変。
   static constexpr std::size_t kModSlots = 4;
   void setModSlot(int index, int source, int destination, double amount) noexcept;
@@ -181,6 +182,7 @@ class Synth {
   std::atomic<double> unison_detune_cents_{0.0};
   std::atomic<double> unison_spread_{0.0};
   std::atomic<double> base_filter_cutoff_hz_{20000.0};
+  std::atomic<double> base_filter_drive_{0.0};
   std::atomic<double> filter_env_depth_{0.0};
   LFO lfo_;
   std::atomic<double> lfo_depth_{0.0};

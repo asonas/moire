@@ -24,13 +24,15 @@ inline void compute_pan_gains(float pan_position, float& out_l, float& out_r) no
 inline void apply_mod_destination(int dest, double mod, double num_frames_d, double pitch_range,
                                   double oct_range, double& pitch_semitones_mod,
                                   double& cutoff_octaves_mod, double& vol_mod,
-                                  double& frame_pos_offset, float& pan_shift) noexcept {
+                                  double& frame_pos_offset, float& pan_shift,
+                                  double& drive_mod) noexcept {
   switch (dest) {
     case 1: pitch_semitones_mod += mod * pitch_range; break;
     case 2: cutoff_octaves_mod += mod * oct_range; break;
     case 3: vol_mod += mod; break;
     case 4: frame_pos_offset += mod * num_frames_d; break;
     case 5: pan_shift += static_cast<float>(mod); break;
+    case 6: drive_mod += mod; break;
     default: break;
   }
 }
@@ -124,6 +126,8 @@ void Synth::setFilterType(int type) noexcept {
 }
 
 void Synth::setFilterDrive(double drive) noexcept {
+  const double clamped = std::clamp(drive, 0.0, 1.0);
+  base_filter_drive_.store(clamped, std::memory_order_relaxed);
   for (auto& slot : voices_) slot.filter.setDrive(drive);
 }
 
@@ -423,6 +427,7 @@ std::size_t Synth::activeVoiceCount() const noexcept {
 
 void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept {
   const double base_cutoff = base_filter_cutoff_hz_.load(std::memory_order_relaxed);
+  const double base_drive = base_filter_drive_.load(std::memory_order_relaxed);
   const double filter_env_depth_val = filter_env_depth_.load(std::memory_order_relaxed);
   const double lfo_depth = lfo_depth_.load(std::memory_order_relaxed);
   const LfoDestination lfo_dest = lfo_destination_.load(std::memory_order_relaxed);
@@ -471,10 +476,11 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     double vol_mod = 0.0;
     double frame_pos_offset = 0.0;
     float pan_shift = 0.0f;
+    double drive_mod = 0.0;
 
     apply_mod_destination(static_cast<int>(lfo_dest), lfo_mod, num_frames_d, kPitchSemitoneRange,
                           kOctaveRange, pitch_semitones_mod, cutoff_octaves_mod, vol_mod,
-                          frame_pos_offset, pan_shift);
+                          frame_pos_offset, pan_shift, drive_mod);
 
     // mod スロット: source=Lfo の寄与 (lfo_value * amount) を各宛先へ加算する。
     for (std::size_t s = 0; s < kModSlots; ++s) {
@@ -482,8 +488,10 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
       const double sv = static_cast<double>(lfo_value) * mod_amt[s];
       apply_mod_destination(mod_dst[s], sv, num_frames_d, kPitchSemitoneRange, kOctaveRange,
                             pitch_semitones_mod, cutoff_octaves_mod, vol_mod, frame_pos_offset,
-                            pan_shift);
+                            pan_shift, drive_mod);
     }
+
+    const double modulated_drive = std::clamp(base_drive + drive_mod, 0.0, 1.0);
 
     const double lfo_pitch_factor = std::pow(2.0, pitch_semitones_mod / 12.0);
     const float vol_factor = static_cast<float>(1.0 + vol_mod * 0.5);
@@ -515,7 +523,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
           filter_env_depth_val * static_cast<double>(filter_env_level) * kOctaveRange
           + cutoff_lfo_octaves;
       const double modulated_cutoff = base_cutoff * std::pow(2.0, total_cutoff_octaves);
-      const float filtered = slot.filter.process(raw, modulated_cutoff);
+      const float filtered = slot.filter.process(raw, modulated_cutoff, modulated_drive);
 
       float effective_pan_l = slot.pan_l;
       float effective_pan_r = slot.pan_r;
