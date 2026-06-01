@@ -6,6 +6,7 @@ struct FilterPanel: View {
     @Binding var filterResonance: Double
     @Binding var filterType: Int
     @Binding var filterEnvDepth: Double
+    @Binding var filterDrive: Double
 
     var body: some View {
         ModulePanel(title: "Filter", subtitle: "TPT SVF") {
@@ -41,11 +42,16 @@ struct FilterPanel: View {
                         String(format: "%+.2f", $0)
                     }
                 }
+
+                KnobControl(title: "Drive", value: $filterDrive, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+                    String(format: "%.0f%%", $0 * 100.0)
+                }
             }
         }
         .onChange(of: filterCutoff) { _, v in engine.setFilterCutoff(v) }
         .onChange(of: filterResonance) { _, v in engine.setFilterResonance(v) }
         .onChange(of: filterEnvDepth) { _, v in engine.setFilterEnvDepth(v) }
+        .onChange(of: filterDrive) { _, v in engine.setFilterDrive(v) }
     }
 
     private func cutoffSliderToHz(_ v: Double) -> Double {

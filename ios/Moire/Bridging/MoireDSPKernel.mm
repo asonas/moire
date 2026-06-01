@@ -118,6 +118,7 @@
 - (void)setFilterCutoff:(double)hz { _synth->setFilterCutoff(hz); }
 - (void)setFilterResonance:(double)q { _synth->setFilterResonance(q); }
 - (void)setFilterType:(int)type { _synth->setFilterType(type); }
+- (void)setFilterDrive:(double)drive { _synth->setFilterDrive(drive); }
 
 - (void)setFilterEnvAttack:(double)seconds { _synth->setFilterEnvAttack(seconds); }
 - (void)setFilterEnvDecay:(double)seconds { _synth->setFilterEnvDecay(seconds); }

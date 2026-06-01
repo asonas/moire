@@ -24,6 +24,7 @@ final class AudioEngine {
         self.kernel.setFilterCutoff(20000.0)
         self.kernel.setFilterResonance(0.707)
         self.kernel.setFilterType(0)  // LPF
+        self.kernel.setFilterDrive(0.0)
         self.kernel.setFilterEnvAttack(0.005)
         self.kernel.setFilterEnvDecay(0.1)
         self.kernel.setFilterEnvSustain(0.7)
@@ -167,6 +168,11 @@ final class AudioEngine {
     /// Filter タイプ (0=LPF, 1=HPF, 2=BPF)。
     func setFilterType(_ type: Int) {
         kernel.setFilterType(Int32(type))
+    }
+
+    /// Filter Drive [0.0, 1.0]。フィルタ入力段の飽和 (master distortion とは独立)。
+    func setFilterDrive(_ drive: Double) {
+        kernel.setFilterDrive(drive)
     }
 
     /// Filter Envelope Attack 時間 (秒)。

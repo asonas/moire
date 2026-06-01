@@ -115,6 +115,7 @@ struct SynthPanel: View {
     @Binding var filterEnvSustain: Double
     @Binding var filterEnvRelease: Double
     @Binding var filterEnvDepth: Double
+    @Binding var filterDrive: Double
     @Binding var lfoRate: Double
     @Binding var lfoWaveform: Int
     @Binding var lfoDepth: Double
@@ -197,7 +198,8 @@ struct SynthPanel: View {
                 filterCutoff: $filterCutoff,
                 filterResonance: $filterResonance,
                 filterType: $filterType,
-                filterEnvDepth: $filterEnvDepth
+                filterEnvDepth: $filterEnvDepth,
+                filterDrive: $filterDrive
             )
             .frame(maxWidth: .infinity)
             .layoutPriority(2)
@@ -274,7 +276,7 @@ struct SynthPanel: View {
                     frameMax: frameMax,
                     onWavetableChange: onWavetableChange
                 )
-                FilterPanel(engine: engine, filterCutoff: $filterCutoff, filterResonance: $filterResonance, filterType: $filterType, filterEnvDepth: $filterEnvDepth)
+                FilterPanel(engine: engine, filterCutoff: $filterCutoff, filterResonance: $filterResonance, filterType: $filterType, filterEnvDepth: $filterEnvDepth, filterDrive: $filterDrive)
                 EnvelopePanel(engine: engine, attack: $attack, decay: $decay, sustain: $sustain, release: $release, filterEnvAttack: $filterEnvAttack, filterEnvDecay: $filterEnvDecay, filterEnvSustain: $filterEnvSustain, filterEnvRelease: $filterEnvRelease)
                 ModulationPanel(engine: engine, lfoRate: $lfoRate, lfoWaveform: $lfoWaveform, lfoDepth: $lfoDepth, lfoDestination: $lfoDestination, lfoSyncEnabled: $lfoSyncEnabled, lfoSyncDivision: $lfoSyncDivision, lfoPolarity: $lfoPolarity, lfoCurvePreset: $lfoCurvePreset, tempoBpm: $tempoBpm, unisonCount: $unisonCount, unisonDetune: $unisonDetune, unisonSpread: $unisonSpread)
                 ModMatrixPanel(engine: engine, modDest: $modDest, modAmount: $modAmount)

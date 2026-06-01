@@ -67,6 +67,8 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 - (void)setFilterCutoff:(double)hz NS_SWIFT_NAME(setFilterCutoff(_:));
 - (void)setFilterResonance:(double)q NS_SWIFT_NAME(setFilterResonance(_:));
 - (void)setFilterType:(int)type NS_SWIFT_NAME(setFilterType(_:));
+// Filter drive [0, 1]。フィルタ入力段の飽和 (master distortion とは独立)。
+- (void)setFilterDrive:(double)drive NS_SWIFT_NAME(setFilterDrive(_:));
 
 // Filter envelope (main thread)。
 - (void)setFilterEnvAttack:(double)seconds NS_SWIFT_NAME(setFilterEnvAttack(_:));

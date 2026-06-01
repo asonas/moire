@@ -29,6 +29,7 @@ struct ContentView: View {
     @State private var filterEnvSustain: Double = 0.7
     @State private var filterEnvRelease: Double = 0.2
     @State private var filterEnvDepth: Double = 0.0
+    @State private var filterDrive: Double = 0.0
     @State private var lfoRate: Double = 1.0
     @State private var lfoWaveform: Int = 0
     @State private var lfoDepth: Double = 0.0
@@ -104,6 +105,7 @@ struct ContentView: View {
                     filterEnvSustain: $filterEnvSustain,
                     filterEnvRelease: $filterEnvRelease,
                     filterEnvDepth: $filterEnvDepth,
+                    filterDrive: $filterDrive,
                     lfoRate: $lfoRate,
                     lfoWaveform: $lfoWaveform,
                     lfoDepth: $lfoDepth,
@@ -301,10 +303,12 @@ struct ContentView: View {
         engine.setAttack(seconds: 0.002); engine.setDecay(seconds: 0.08)
         engine.setSustain(level: 0.85); engine.setRelease(seconds: 0.12)
 
-        // ローパス + やや高めのレゾナンスで開閉を目立たせる。
+        // ローパス + やや高めのレゾナンスで開閉を目立たせる。フィルタ自体にも軽くドライブを掛ける。
         filterType = 0; filterCutoff = 500.0; filterResonance = 5.0; filterEnvDepth = 0.0
+        filterDrive = 0.4
         engine.setFilterType(0); engine.setFilterCutoff(500.0)
         engine.setFilterResonance(5.0); engine.setFilterEnvDepth(0.0)
+        engine.setFilterDrive(0.4)
 
         // ワブルの核: テンポ同期カスタムカーブ LFO → cutoff、unipolar で上方向スイープ。
         tempoBpm = 140.0; engine.setTempoBpm(140.0)
@@ -316,6 +320,11 @@ struct ContentView: View {
         lfoCurvePreset = 2  // Wobble2
         lfoWaveform = 4  // Custom
         engine.setLfoCurvePreset(2)
+
+        // 同じ LFO を mod スロット経由でフィルタドライブにも送り、カットオフ開閉に同期して
+        // グロウルが増減するようにする (drive は base 0.4 から最大 +0.4 まで揺れる)。
+        modDest[0] = 6; modAmount[0] = 0.4  // Lfo -> FilterDrive
+        engine.setModSlot(0, source: 1, destination: 6, amount: 0.4)
 
         // グロウルのためのディストーション。
         distortionMode = 2; distortionDrive = 0.55; distortionMix = 1.0

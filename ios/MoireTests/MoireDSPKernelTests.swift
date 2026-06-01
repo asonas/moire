@@ -61,6 +61,48 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertTrue(differs)
     }
 
+    func testFilterDriveChangesOutput() {
+        func render(_ drive: Double) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setFilterType(0)  // LPF
+            kernel.setFilterCutoff(15000.0)
+            kernel.setFilterDrive(drive)
+            kernel.noteOn(midi: 69, velocity: 127)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let clean = render(0.0)
+        let driven = render(1.0)
+        var differs = false
+        for i in 0..<min(clean.count, driven.count) where abs(clean[i] - driven[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
+    func testModMatrixFilterDriveDestinationChangesOutput() {
+        func render(_ routeDrive: Bool) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setFilterType(0)  // LPF
+            kernel.setFilterCutoff(15000.0)
+            kernel.setLfoRate(5.0)
+            kernel.setLfoPolarity(1)  // unipolar
+            if routeDrive { kernel.setModSlot(0, source: 1, destination: 6, amount: 1.0) }  // Lfo -> FilterDrive
+            kernel.noteOn(midi: 69, velocity: 127)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let noDrive = render(false)
+        let driveMod = render(true)
+        var differs = false
+        for i in 0..<min(noDrive.count, driveMod.count) where abs(noDrive[i] - driveMod[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
     func testLfoPolarityChangesOutput() {
         func render(_ polarity: Int) -> [Float] {
             let kernel = MoireDSPKernel(sampleRate: 48000)
