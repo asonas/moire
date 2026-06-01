@@ -10,6 +10,7 @@ struct ModulationPanel: View {
     @Binding var lfoSyncDivision: Int
     @Binding var lfoPolarity: Int
     @Binding var lfoCurvePreset: Int
+    @Binding var lfoCurveModel: CurveEditorModel
     @Binding var lfo2Rate: Double
     @Binding var lfo2Waveform: Int
     @Binding var lfo2SyncEnabled: Bool
@@ -69,6 +70,22 @@ struct ModulationPanel: View {
                     .pickerStyle(.menu)
                     .controlSize(.small)
                 }
+            }
+
+            if lfoWaveform == 4 {
+                CurveEditorView(model: $lfoCurveModel) { m in
+                    engine.setLfoCurvePoints(m.xs, m.ys)
+                    engine.setLfoLoopback(enabled: m.loopEnabled, start: m.loopStartX, end: m.loopEndX)
+                }
+                Toggle("Loop", isOn: $lfoCurveModel.loopEnabled)
+                    .font(.caption2)
+                    .controlSize(.small)
+                    .onChange(of: lfoCurveModel.loopEnabled) { _, _ in
+                        engine.setLfoCurvePoints(lfoCurveModel.xs, lfoCurveModel.ys)
+                        engine.setLfoLoopback(enabled: lfoCurveModel.loopEnabled,
+                                              start: lfoCurveModel.loopStartX,
+                                              end: lfoCurveModel.loopEndX)
+                    }
             }
 
             HStack {
@@ -138,7 +155,16 @@ struct ModulationPanel: View {
         .onChange(of: lfoRate) { _, v in engine.setLfoRate(v) }
         .onChange(of: lfoWaveform) { _, v in
             // Custom (4) を選んだら現在のカーブプリセットを適用する。
-            if v == 4 { engine.setLfoCurvePreset(lfoCurvePreset) } else { engine.setLfoWaveform(v) }
+            // Custom 以外へ切り替えるときは loopback (Envelope モード) を解除する。
+            if v == 4 {
+                engine.setLfoCurvePreset(lfoCurvePreset)
+            } else {
+                engine.setLfoWaveform(v)
+                if lfoCurveModel.loopEnabled {
+                    lfoCurveModel.loopEnabled = false
+                    engine.setLfoLoopback(enabled: false, start: lfoCurveModel.loopStartX, end: lfoCurveModel.loopEndX)
+                }
+            }
         }
         .onChange(of: lfoDepth) { _, v in engine.setLfoDepth(v) }
         .onChange(of: lfoDestination) { _, v in engine.setLfoDestination(v) }

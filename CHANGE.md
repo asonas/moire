@@ -2,6 +2,22 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## カスタムカーブの手描き編集と loopback (WUB ベース Phase 2-9)
+
+- 2026-06-01 on `feature/custom-curve-editor`
+
+変更点:
+
+- **LFO の loopback (Envelope モード) + 再トリガ**: `LFO` に `setLoopback(enabled,start,end)` と `retrigger()` を追加。`tick` 先頭で `retrigger_pending_` を exchange して `phase_=0`、loop 有効時は `phase_ >= loop_end` で `loop_end-loop_start` 分を折返して区間 `[start,end]` を繰り返す。note-on 起点なら intro `0→loop_end` を一度通ってから loop。disabled 時は従来の 1.0 wrap と byte-for-byte 一致 (回帰テストで担保)、`start>=end` は full wrap にフォールバック。位相書き換えは audio thread の tick のみ、予約は atomic フラグで RT セーフ
+- **グローバル再トリガを採用**: voice 単位の独立位相ではなく共有 LFO の位相リセット。`Synth::noteOn` で loopback 有効時のみ `lfo_.retrigger()` を毎ノートオン (同音 retrigger 経路含む) で呼ぶ。loopback ON を Envelope モードに統合し、独立したトリガモードセレクタは設けない (WUB は実質モノのため十分)
+- **Synth の任意点列 setter**: `setLfoCustomCurvePoints(xs,ys,count)` (波形を Custom にし `setCustomCurve`)、`setLfoLoopback(enabled,start,end)`。loop 有効フラグを `lfo_loopback_enabled_` に保持
+- ブリッジ/AudioEngine: `setLfoCurvePoints(_:ys:count:)` / `setLfoLoopback(_:start:end:)`。点列と loop 状態を AudioEngine に保持 (将来の preset save 供給用)
+- **UI**: 純ロジック `CurveEditorModel` (点 add/delete/move、両端 x 固定・中間点は隣接点間にクランプ、loop ハンドルは最寄り点スナップで `start<end` 維持、非有限入力拒否、最小間隔 0.002 で密集防止) を SwiftUI 非依存で切り出し単体テスト。`CurveEditorView` はドラッグ移動 / タップ追加 / ダブルタップ削除 / 旗ハンドルで loop 区間指定。LFO1 が Custom のとき `ModulationPanel` に表示し Loop トグルを併設。drag 中はエンジンへ流さず `.onEnded` でのみ LUT 再ラスタライズ。Custom 以外へ波形を切り替えると loopback を解除
+- **WUB Bass パッチ更新**: preset 依存をやめ、9 点の手描きカーブ + loop 区間 (末尾 1 山, start 0.75 / end 1.0) を `setLfoCurvePoints` + `setLfoLoopback` で直接適用。原音 LFO0 の「intro を一度通ってから区間ループ」を再現 (値は実機試聴で詰める前提)
+- 割り切り: loopback↔Envelope を 1 トグルに統合 (Serum より単純)。LFO2 への適用は後続。手動で Custom を選んだ直後は preset LUT が鳴り編集ビューと一時的に食い違う (初回編集で解消、既知の軽微ギャップ)
+- DSP テスト +7 cases (LFO loopback/retrigger 5・Synth 再トリガ/render 2)、iOS `CurveEditorModelTests` 15 cases。DSP 全 green、iOS 全 55 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+- これでノート「WUB_Emerge Bass 再現に足りない機能」の残差分の最優先 (カスタムカーブ手描き編集と loopback) が完了。後続: オシレータ三基目/ノイズ/サブ、FX チェーン、プリセット保存
+
 ## ワープ・FM のエイリアス対策 (WUB ベース Phase 2-8)
 
 - 2026-06-01 on `feature/warp-fm-antialias`

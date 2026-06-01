@@ -234,6 +234,32 @@ final class AudioEngine {
     /// LFO カスタムカーブのプリセット (0=Down,1=Up,2=Wobble2,3=Pulse,4=Sine-ish)。波形を Custom にする。
     func setLfoCurvePreset(_ preset: Int) { kernel.setLfoCurvePreset(Int32(preset)) }
 
+    /// LFO カスタムカーブ点列 (将来の preset save / WUB パッチ供給用に保持)。
+    private(set) var lfoCurveXs: [Float] = []
+    private(set) var lfoCurveYs: [Float] = []
+    private(set) var lfoLoopbackEnabled: Bool = false
+    private(set) var lfoLoopStartX: Float = 0.0
+    private(set) var lfoLoopEndX: Float = 1.0
+
+    func setLfoCurvePoints(_ xs: [Float], _ ys: [Float]) {
+        precondition(xs.count == ys.count, "xs/ys count mismatch")
+        lfoCurveXs = xs
+        lfoCurveYs = ys
+        guard !xs.isEmpty else { return }
+        xs.withUnsafeBufferPointer { xp in
+            ys.withUnsafeBufferPointer { yp in
+                kernel.setLfoCurvePoints(xp.baseAddress!, ys: yp.baseAddress!, count: Int32(xs.count))
+            }
+        }
+    }
+
+    func setLfoLoopback(enabled: Bool, start: Float, end: Float) {
+        lfoLoopbackEnabled = enabled
+        lfoLoopStartX = start
+        lfoLoopEndX = end
+        kernel.setLfoLoopback(enabled, start: start, end: end)
+    }
+
     // 第二 LFO (mod マトリクスの source=5)。tempo BPM は LFO1 と共有。
     func setLfo2Rate(_ hz: Double) { kernel.setLfo2Rate(hz) }
     func setLfo2Waveform(_ wf: Int) { kernel.setLfo2Waveform(Int32(wf)) }

@@ -1626,3 +1626,54 @@ TEST_CASE("Synth scope output traces match rendered stereo bus") {
   CHECK(scopeL.back() == doctest::Approx(outL.back()).epsilon(1e-5f));
   CHECK(scopeR.back() == doctest::Approx(outR.back()).epsilon(1e-5f));
 }
+
+TEST_CASE("Synth: noteOn retriggers LFO when loopback enabled") {
+  auto renderAfterPreroll = [](bool loopback) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);  // 音源がないと無音になり差分が出ない
+    const float xs[] = {0.0f, 1.0f};
+    const float ys[] = {0.0f, 1.0f};  // ramp: 位相に依存
+    synth.setLfoCustomCurvePoints(xs, ys, 2);
+    synth.setLfoRate(7.0);          // フリーラン
+    synth.setLfoDepth(1.0);
+    synth.setLfoDestination(2);     // Cutoff
+    synth.setLfoLoopback(loopback, 0.0, 1.0);
+    std::vector<float> jl(20000), jr(20000);
+    synth.renderFrames(20000, jl.data(), jr.data());  // 無音中に LFO 位相を進める
+    synth.noteOn(69, 100);
+    std::vector<float> l(256), r(256);
+    synth.renderFrames(256, l.data(), r.data());
+    return l;
+  };
+  const auto off = renderAfterPreroll(false);
+  const auto on = renderAfterPreroll(true);
+  double diff = 0.0;
+  for (std::size_t i = 0; i < off.size(); ++i) diff += std::abs(off[i] - on[i]);
+  CHECK(diff > 1e-3);  // 再トリガで cutoff 軌道が変わり開始音が変わる
+}
+
+TEST_CASE("Synth: loopback custom curve renders finite non-silent audio") {
+  moire::Synth synth;
+  synth.setSampleRate(48000.0);
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  synth.loadWavetable(sine, 1);  // 音源を用意
+  const float xs[] = {0.0f, 0.12f, 0.25f, 0.38f, 0.5f, 0.62f, 0.75f, 0.88f, 1.0f};
+  const float ys[] = {0.0f, 1.0f, 0.3f, 0.9f, 0.2f, 0.85f, 0.15f, 0.8f, 0.1f};
+  synth.setLfoCustomCurvePoints(xs, ys, 9);
+  synth.setLfoLoopback(true, 0.75, 1.0);
+  synth.setLfoDepth(0.6);
+  synth.setLfoDestination(2);  // Cutoff
+  synth.setFilterCutoff(500.0);
+  synth.noteOn(45, 110);
+  const std::size_t n = 96000;  // 2 秒
+  std::vector<float> l(n), r(n);
+  synth.renderFrames(static_cast<std::uint32_t>(n), l.data(), r.data());
+  double energy = 0.0;
+  for (std::size_t i = 0; i < n; ++i) {
+    CHECK(std::isfinite(l[i]));
+    energy += static_cast<double>(l[i]) * l[i];
+  }
+  CHECK(energy > 0.0);  // 非無音
+}

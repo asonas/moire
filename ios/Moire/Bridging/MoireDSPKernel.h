@@ -107,6 +107,12 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 // LFO カスタムカーブのプリセット選択 (main thread)。波形を Custom にする。
 // 0=Down Ramp, 1=Up Ramp, 2=Wobble2, 3=Pulse, 4=Sine-ish。
 - (void)setLfoCurvePreset:(int)preset NS_SWIFT_NAME(setLfoCurvePreset(_:));
+// LFO カスタムカーブを任意点列で設定し、波形を Custom にする (main thread)。
+- (void)setLfoCurvePoints:(const float *)xs ys:(const float *)ys count:(int)count
+    NS_SWIFT_NAME(setLfoCurvePoints(_:ys:count:));
+// LFO loopback (Envelope モード)。enabled 時、noteOn で位相 0 に再トリガする。
+- (void)setLfoLoopback:(BOOL)enabled start:(float)start end:(float)end
+    NS_SWIFT_NAME(setLfoLoopback(_:start:end:));
 
 // 第二 LFO (mod マトリクスの source=5)。tempo BPM は LFO1 と共有。
 - (void)setLfo2Rate:(double)hz NS_SWIFT_NAME(setLfo2Rate(_:));

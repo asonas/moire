@@ -43,6 +43,10 @@ struct ContentView: View {
     @State private var lfoSyncDivision: Int = 2  // 1/4
     @State private var lfoPolarity: Int = 0  // bipolar
     @State private var lfoCurvePreset: Int = 2  // Wobble2
+    @State private var lfoCurveModel = CurveEditorModel(
+        points: [CurvePoint(x: 0, y: 1), CurvePoint(x: 0.25, y: 0),
+                 CurvePoint(x: 0.5, y: 1), CurvePoint(x: 0.75, y: 0),
+                 CurvePoint(x: 1, y: 1)])
     @State private var lfo2Rate: Double = 1.0
     @State private var lfo2Waveform: Int = 0  // Sine
     @State private var lfo2SyncEnabled: Bool = false
@@ -131,6 +135,7 @@ struct ContentView: View {
                     lfoSyncDivision: $lfoSyncDivision,
                     lfoPolarity: $lfoPolarity,
                     lfoCurvePreset: $lfoCurvePreset,
+                    lfoCurveModel: $lfoCurveModel,
                     lfo2Rate: $lfo2Rate,
                     lfo2Waveform: $lfo2Waveform,
                     lfo2SyncEnabled: $lfo2SyncEnabled,
@@ -350,13 +355,20 @@ struct ContentView: View {
         // depth はやや控えめにする。
         tempoBpm = 140.0; engine.setTempoBpm(140.0)
         lfoSyncEnabled = true; engine.setLfoSyncEnabled(true)
-        lfoSyncDivision = 3; engine.setLfoSyncDivision(3)  // 1/8
+        lfoSyncDivision = 3; engine.setLfoSyncDivision(3)  // 1/8 (loop 区間で実効周期は短くなる。試聴で調整)
         lfoDepth = 0.6; engine.setLfoDepth(0.6)
         lfoDestination = 2; engine.setLfoDestination(2)  // Cutoff
         lfoPolarity = 0; engine.setLfoPolarity(0)  // bipolar (cutoff は単一 dest 経路 = global polarity)
-        lfoCurvePreset = 2  // Wobble2
+        // ワブルの形状: 9 点の手描きカーブ + loop 区間 (Envelope モード)。原音 LFO0 を範に、
+        // intro を一度通ってから末尾の 1 山をループさせる。値はコード上の初期値で、実機試聴で詰める前提。
         lfoWaveform = 4  // Custom
-        engine.setLfoCurvePreset(2)
+        let wubXs: [Float] = [0.0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1.0]
+        let wubYs: [Float] = [0.0, 1.0, 0.3, 0.9, 0.2, 0.85, 0.15, 0.8, 0.1]
+        lfoCurveModel = CurveEditorModel(
+            points: zip(wubXs, wubYs).map { CurvePoint(x: $0, y: $1) },
+            loopEnabled: true, loopStartIndex: 6, loopEndIndex: 8)
+        engine.setLfoCurvePoints(wubXs, wubYs)
+        engine.setLfoLoopback(enabled: true, start: wubXs[6], end: wubXs[8])
 
         // mod スロットは全て同じ LFO ソースだが、drive/warp/sync/FM は加算方向のみ意味を持つため
         // 接続ごとに unipolar を明示する (cutoff だけ bipolar、他は unipolar に分離できる)。

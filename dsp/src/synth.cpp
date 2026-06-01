@@ -345,6 +345,16 @@ void Synth::setLfoCurvePreset(int preset) noexcept {
   apply_curve_preset(lfo_, preset);
 }
 
+void Synth::setLfoCustomCurvePoints(const float* xs, const float* ys, std::size_t count) noexcept {
+  lfo_.setWaveform(LFO::Waveform::Custom);
+  lfo_.setCustomCurve(xs, ys, count);
+}
+
+void Synth::setLfoLoopback(bool enabled, double start, double end) noexcept {
+  lfo_loopback_enabled_.store(enabled, std::memory_order_relaxed);
+  lfo_.setLoopback(enabled, start, end);
+}
+
 void Synth::setLfoDepth(double depth) noexcept {
   lfo_depth_.store(std::clamp(depth, 0.0, 1.0), std::memory_order_relaxed);
 }
@@ -437,6 +447,9 @@ Synth::VoiceSlot& Synth::allocateVoice() noexcept {
 
 void Synth::noteOn(int midi, int velocity) noexcept {
   if (midi < 0 || midi > 127) return;
+  if (lfo_loopback_enabled_.load(std::memory_order_relaxed)) {
+    lfo_.retrigger();
+  }
   const float velocity01 = std::clamp(velocity, 0, 127) / 127.0f;
 
   const int n = unison_count_.load(std::memory_order_relaxed);

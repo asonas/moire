@@ -42,7 +42,20 @@ void LFO::reset() noexcept {
   phase_ = 0.0;
 }
 
+void LFO::setLoopback(bool enabled, double start, double end) noexcept {
+  loop_enabled_.store(enabled, std::memory_order_relaxed);
+  loop_start_.store(std::clamp(start, 0.0, 1.0), std::memory_order_relaxed);
+  loop_end_.store(std::clamp(end, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+void LFO::retrigger() noexcept {
+  retrigger_pending_.store(true, std::memory_order_relaxed);
+}
+
 float LFO::tick() noexcept {
+  if (retrigger_pending_.exchange(false, std::memory_order_relaxed)) {
+    phase_ = 0.0;
+  }
   const double rate = rate_hz_.load(std::memory_order_relaxed);
   const Waveform wf = waveform_.load(std::memory_order_relaxed);
 
@@ -75,7 +88,18 @@ float LFO::tick() noexcept {
   }
 
   phase_ += rate / sample_rate_;
-  if (phase_ >= 1.0) phase_ -= 1.0;
+  if (loop_enabled_.load(std::memory_order_relaxed)) {
+    const double ls = loop_start_.load(std::memory_order_relaxed);
+    const double le = loop_end_.load(std::memory_order_relaxed);
+    const double span = le - ls;
+    if (span > 0.0) {
+      while (phase_ >= le) phase_ -= span;
+    } else if (phase_ >= 1.0) {
+      phase_ -= 1.0;
+    }
+  } else if (phase_ >= 1.0) {
+    phase_ -= 1.0;
+  }
 
   return out;
 }

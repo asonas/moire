@@ -143,6 +143,13 @@
 - (void)setLfoSyncDivision:(int)division { _synth->setLfoSyncDivision(division); }
 - (void)setLfoPolarity:(int)polarity { _synth->setLfoPolarity(polarity); }
 - (void)setLfoCurvePreset:(int)preset { _synth->setLfoCurvePreset(preset); }
+- (void)setLfoCurvePoints:(const float *)xs ys:(const float *)ys count:(int)count {
+  _synth->setLfoCustomCurvePoints(xs, ys, static_cast<std::size_t>(count));
+}
+
+- (void)setLfoLoopback:(BOOL)enabled start:(float)start end:(float)end {
+  _synth->setLfoLoopback(enabled, start, end);
+}
 - (void)setLfo2Rate:(double)hz { _synth->setLfo2Rate(hz); }
 - (void)setLfo2Waveform:(int)waveform { _synth->setLfo2Waveform(waveform); }
 - (void)setLfo2CurvePreset:(int)preset { _synth->setLfo2CurvePreset(preset); }
