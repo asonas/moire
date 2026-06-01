@@ -29,6 +29,13 @@ class LFO {
   float tick() noexcept;
   void reset() noexcept;
 
+  // loopback (Envelope モード)。enabled 時、tick の位相は note-on で 0 にリセットされ、
+  // [start, end] 区間を繰り返す。start/end は [0,1] のカーブ x 位置。
+  void setLoopback(bool enabled, double start, double end) noexcept;
+
+  // note-on 起点の再トリガを予約する (RT 安全。実際の位相リセットは次の tick で行う)。
+  void retrigger() noexcept;
+
  private:
   std::atomic<double> rate_hz_{1.0};
   std::atomic<Waveform> waveform_{Waveform::Sine};
@@ -38,6 +45,11 @@ class LFO {
 
   std::array<float, kCurveSize> curve_lut_[2]{};
   std::atomic<std::uint32_t> curve_index_{0};
+
+  std::atomic<bool> loop_enabled_{false};
+  std::atomic<double> loop_start_{0.0};
+  std::atomic<double> loop_end_{1.0};
+  std::atomic<bool> retrigger_pending_{false};
 };
 
 }  // namespace moire

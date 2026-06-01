@@ -42,6 +42,16 @@ void LFO::reset() noexcept {
   phase_ = 0.0;
 }
 
+void LFO::setLoopback(bool enabled, double start, double end) noexcept {
+  loop_enabled_.store(enabled, std::memory_order_relaxed);
+  loop_start_.store(std::clamp(start, 0.0, 1.0), std::memory_order_relaxed);
+  loop_end_.store(std::clamp(end, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+void LFO::retrigger() noexcept {
+  retrigger_pending_.store(true, std::memory_order_relaxed);
+}
+
 float LFO::tick() noexcept {
   const double rate = rate_hz_.load(std::memory_order_relaxed);
   const Waveform wf = waveform_.load(std::memory_order_relaxed);

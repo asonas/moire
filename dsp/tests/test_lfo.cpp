@@ -131,3 +131,19 @@ TEST_CASE("LFO Custom curve swap is reflected via double buffer") {
   CHECK(rising_at0 == doctest::Approx(-1.0f).epsilon(0.02f));
   CHECK(falling_at0 == doctest::Approx(1.0f).epsilon(0.02f));
 }
+
+TEST_CASE("LFO loopback disabled matches legacy wrap") {
+  auto run = [](bool callSetLoopbackFalse) {
+    moire::LFO a;
+    a.setSampleRate(kSampleRate);
+    a.setRateHz(7.0);
+    a.setWaveform(moire::LFO::Waveform::Saw);
+    if (callSetLoopbackFalse) a.setLoopback(false, 0.0, 1.0);
+    return render(a, 4800);
+  };
+  const auto legacy = run(false);
+  const auto withCall = run(true);
+  for (std::size_t i = 0; i < legacy.size(); ++i) {
+    CHECK(withCall[i] == doctest::Approx(legacy[i]));
+  }
+}
