@@ -414,6 +414,13 @@ struct ContentView: View {
         engine.setModSlot(3, source: 1, destination: 9, amount: 0.2)
         engine.setModSlotPolarity(3, polarity: 1)
 
+        // 土台の底上げ: 控えめな Sine サブ (-1oct) とホワイトノイズを足す。値は試聴で調整。
+        subWaveform = 0; engine.setSubWaveform(0)  // Sine
+        subLevel = 0.5; engine.setSubLevel(0.5)
+        noiseLevel = 0.06; engine.setNoiseLevel(0.06)
+        // osc3 は既定 off のまま (osc2 を FM ソースに使う現構成を尊重)。
+        osc3Enabled = false; engine.setOsc3Enabled(false)
+
         // グロウルのためのディストーション。
         distortionMode = 2; distortionDrive = 0.55; distortionMix = 1.0
         engine.setDistortionMode(2); engine.setDistortionDrive(0.55); engine.setDistortionMix(1.0)
