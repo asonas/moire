@@ -105,6 +105,27 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertTrue(differs)
     }
 
+    func testModMatrixSecondSlotChangesOutput() {
+        func render(_ addVolumeSlot: Bool) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setFilterCutoff(800.0)
+            kernel.setLfoRate(5.0)
+            kernel.setModSlot(0, source: 1, destination: 2, amount: 0.7)  // Lfo -> Cutoff
+            if addVolumeSlot { kernel.setModSlot(1, source: 1, destination: 3, amount: 0.8) }  // Lfo -> Volume
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let cutoffOnly = render(false)
+        let cutoffPlusVol = render(true)
+        var differs = false
+        for i in 0..<min(cutoffOnly.count, cutoffPlusVol.count) where abs(cutoffOnly[i] - cutoffPlusVol[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
     func testNoteOffStopsOutput() {
         let kernel = MoireDSPKernel(sampleRate: 48000)
         kernel.setGain(1.0)

@@ -2,6 +2,22 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## Mod マトリクス (WUB ベース Phase 2-2)
+
+- 2026-06-01 on `feature/mod-matrix`
+- 計画: [docs/superpowers/plans/2026-06-01-moire-mod-matrix.md](docs/superpowers/plans/2026-06-01-moire-mod-matrix.md)
+
+変更点:
+
+- 1 つの LFO を複数の宛先 (Pitch/Cutoff/Volume/Frame/Pan) へ amount 付きで**同時ルーティング**できる mod マトリクス (4 スロット) を追加。Serum プリセットの「LFO0 → cutoff + volume + …」同時変調を再現する核心機能
+  - `Synth::setModSlot(index, source, destination, amount)`。source は当面 `Lfo` のみ (FilterEnv・複数 LFO は後続)
+  - `renderFrames` の変調適用を**宛先別アキュムレータ**にリファクタ (`apply_mod_destination`)。既存の単一 LFO dest と filter env→cutoff と並存 (加算)
+  - **全スロット None で既存挙動・既存テスト完全不変** (構造変更を挙動同値で検証済み)
+- ブリッジ: `MoireDSPKernel.setModSlot(_:source:destination:amount:)`、`AudioEngine` 経由で露出
+- UI: 新規 `ModMatrixPanel` (4 行: dest Picker + amount ノブ、source は LFO 固定表示) を lower row / compact layout に配置
+- DSP テスト +3 (スロット=単一dest 等価 / 2 スロット同時 / 全 None 不変)、iOS テスト +1 (`testModMatrixSecondSlotChangesOutput`)。DSP 全 green、iOS 全 28 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+- 後続: source に FilterEnv / 複数 LFO / velocity / macro、既存単一 dest のマトリクス統合
+
 ## WUB Bass ワンタップパッチ (Serum WUB_Emerge Bass 相当)
 
 - 2026-05-31 on `feature/wub-preset`

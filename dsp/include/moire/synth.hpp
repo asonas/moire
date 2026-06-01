@@ -91,6 +91,13 @@ class Synth {
   // LFO polarity (main thread)。0=bipolar (既定, [-1,1])、1=unipolar ([0,1])。
   void setLfoPolarity(int polarity) noexcept;
 
+  // Mod マトリクス (main thread)。1 ソースを複数宛先へ amount 付きでルーティングする。
+  // index は [0, kModSlots)。source: 0=None, 1=Lfo。
+  // destination: 0=None,1=Pitch,2=Cutoff,3=Volume,4=FramePosition,5=Pan。amount は [-1, 1]。
+  // 既存の単一 LFO dest / filter env と並存 (加算)。全スロット None で挙動不変。
+  static constexpr std::size_t kModSlots = 4;
+  void setModSlot(int index, int source, int destination, double amount) noexcept;
+
   // Multi-oscillator (main thread)。
   void setOsc1Detune(double semitones) noexcept;
   void setOsc2Detune(double semitones) noexcept;
@@ -182,6 +189,9 @@ class Synth {
   std::atomic<int> lfo_sync_division_{2};  // 1/4
   std::atomic<double> lfo_free_rate_hz_{1.0};
   std::atomic<int> lfo_polarity_{0};  // 0=bipolar, 1=unipolar
+  std::atomic<int> mod_source_[kModSlots]{};   // 0=None, 1=Lfo
+  std::atomic<int> mod_dest_[kModSlots]{};     // 0..5 (LfoDestination と同じ並び)
+  std::atomic<double> mod_amount_[kModSlots]{};
   Distortion distortion_;
   std::atomic<int> dist_mode_{0};
   std::atomic<double> dist_drive_{0.0};

@@ -163,6 +163,82 @@ TEST_CASE("Synth: WUB cutoff-wobble LFO actively shapes the patch output") {
   CHECK(meanAbsDiff > 0.01);
 }
 
+TEST_CASE("Synth: mod slot (Lfo->Cutoff) equals the single LFO destination") {
+  auto renderSlot = [](bool useSlot) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterCutoff(800.0);
+    synth.setLfoRate(5.0);
+    if (useSlot) {
+      synth.setModSlot(0, 1, 2, 0.7);  // Lfo -> Cutoff, amount 0.7
+    } else {
+      synth.setLfoDepth(0.7);
+      synth.setLfoDestination(2);  // Cutoff
+    }
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto viaSlot = renderSlot(true);
+  const auto viaSingle = renderSlot(false);
+  for (std::size_t i = 0; i < viaSlot.size(); ++i) {
+    CHECK(viaSlot[i] == doctest::Approx(viaSingle[i]).epsilon(1e-5));
+  }
+}
+
+TEST_CASE("Synth: two mod slots route the LFO to multiple destinations at once") {
+  auto render = [](bool addVolumeSlot) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterCutoff(800.0);
+    synth.setLfoRate(5.0);
+    synth.setModSlot(0, 1, 2, 0.7);                     // Lfo -> Cutoff
+    if (addVolumeSlot) synth.setModSlot(1, 1, 3, 0.8);  // Lfo -> Volume
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto cutoffOnly = render(false);
+  const auto cutoffPlusVol = render(true);
+  bool differs = false;
+  for (std::size_t i = 0; i < cutoffOnly.size(); ++i) {
+    if (std::abs(cutoffOnly[i] - cutoffPlusVol[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
+TEST_CASE("Synth: all mod slots None leaves output unchanged") {
+  auto render = [](bool touchSlots) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterCutoff(800.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoDepth(0.7);
+    synth.setLfoDestination(2);  // Cutoff (single dest)
+    if (touchSlots) {
+      synth.setModSlot(0, 0, 0, 0.0);  // None
+      synth.setModSlot(1, 1, 2, 0.0);  // Lfo -> Cutoff だが amount 0
+    }
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto base = render(false);
+  const auto withInertSlots = render(true);
+  for (std::size_t i = 0; i < base.size(); ++i) {
+    CHECK(base[i] == doctest::Approx(withInertSlots[i]).epsilon(1e-6));
+  }
+}
+
 TEST_CASE("Synth: default has no active voice and outputs silence") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
