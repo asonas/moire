@@ -445,6 +445,99 @@ TEST_CASE("Synth: all mod slots None leaves output unchanged") {
   }
 }
 
+TEST_CASE("Synth: mod source AmpEnv routed to cutoff changes output vs not routed") {
+  // エンベロープ設定は固定し、AmpEnv(3) を Cutoff へ繋ぐか否かで出力が変わることを確認する
+  // (= 音量を介した違いではなく、エンベロープがソースとして cutoff を動かしている)。
+  auto render = [](bool routeEnv) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    std::vector<float> saw(moire::kFrameSize);
+    for (std::size_t i = 0; i < saw.size(); ++i) {
+      saw[i] = 2.0f * static_cast<float>(i) / static_cast<float>(saw.size() - 1) - 1.0f;
+    }
+    synth.loadWavetable(saw, 1);
+    synth.setFilterType(0);  // LPF
+    synth.setFilterCutoff(400.0);
+    synth.setAttack(0.001);
+    synth.setDecay(0.15);
+    synth.setSustain(0.3);
+    if (routeEnv) synth.setModSlot(0, 3, 2, 1.0);  // AmpEnv -> Cutoff
+    synth.setModSlotPolarity(0, 1);  // unipolar
+    synth.noteOn(48, 100);
+    std::vector<float> buf(8192, 0.0f), bufR(8192, 0.0f);
+    synth.renderFrames(8192, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto noRoute = render(false);
+  const auto routed = render(true);
+  double meanAbsDiff = 0.0;
+  for (std::size_t i = 0; i < noRoute.size(); ++i) {
+    meanAbsDiff += std::abs(noRoute[i] - routed[i]);
+  }
+  meanAbsDiff /= noRoute.size();
+  CHECK(meanAbsDiff > 0.01);
+}
+
+TEST_CASE("Synth: mod source FilterEnv routed to drive changes output vs not routed") {
+  // FilterEnv(4) を FilterDrive へ繋ぐか否かで出力が変わる。
+  auto render = [](bool routeEnv) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    std::vector<float> saw(moire::kFrameSize);
+    for (std::size_t i = 0; i < saw.size(); ++i) {
+      saw[i] = 2.0f * static_cast<float>(i) / static_cast<float>(saw.size() - 1) - 1.0f;
+    }
+    synth.loadWavetable(saw, 1);
+    synth.setFilterType(0);
+    synth.setFilterCutoff(12000.0);
+    synth.setFilterResonance(0.707);
+    synth.setAttack(0.001);
+    synth.setSustain(1.0);
+    synth.setFilterEnvAttack(0.001);
+    synth.setFilterEnvDecay(0.2);
+    synth.setFilterEnvSustain(0.2);
+    if (routeEnv) synth.setModSlot(0, 4, 6, 1.0);  // FilterEnv -> FilterDrive
+    synth.setModSlotPolarity(0, 1);  // unipolar
+    synth.noteOn(48, 110);
+    std::vector<float> buf(8192, 0.0f), bufR(8192, 0.0f);
+    synth.renderFrames(8192, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto noRoute = render(false);
+  const auto routed = render(true);
+  double meanAbsDiff = 0.0;
+  for (std::size_t i = 0; i < noRoute.size(); ++i) {
+    meanAbsDiff += std::abs(noRoute[i] - routed[i]);
+  }
+  meanAbsDiff /= noRoute.size();
+  CHECK(meanAbsDiff > 0.001);
+}
+
+TEST_CASE("Synth: mod slots beyond the legacy four can route (slot index 5)") {
+  // kModSlots >= 6 であれば、index 5 のスロットへのルーティングが出力に効く。
+  static_assert(moire::Synth::kModSlots >= 6, "need at least 6 mod slots");
+  auto render = [](bool useHighSlot) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterCutoff(800.0);
+    synth.setLfoRate(5.0);
+    if (useHighSlot) synth.setModSlot(5, 1, 2, 0.7);  // Lfo -> Cutoff (上位スロット)
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto off = render(false);
+  const auto on = render(true);
+  bool differs = false;
+  for (std::size_t i = 0; i < off.size(); ++i) {
+    if (std::abs(off[i] - on[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: per-slot polarity is consulted independently of global polarity") {
   // グローバル polarity を bipolar 固定にしたまま、スロット0 の polarity を
   // bipolar / unipolar で切り替えると出力が変わる (= 接続ごとの polarity が効く)。

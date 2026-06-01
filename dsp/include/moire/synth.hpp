@@ -100,7 +100,7 @@ class Synth {
   // index は [0, kModSlots)。source: 0=None, 1=Lfo, 2=Velocity(per-voice)。
   // destination: 0=None,1=Pitch,2=Cutoff,3=Volume,4=FramePosition,5=Pan,6=FilterDrive。amount は [-1, 1]。
   // 既存の単一 LFO dest / filter env と並存 (加算)。全スロット None で挙動不変。
-  static constexpr std::size_t kModSlots = 4;
+  static constexpr std::size_t kModSlots = 8;
   void setModSlot(int index, int source, int destination, double amount) noexcept;
 
   // 接続(スロット)ごとの polarity (main thread)。

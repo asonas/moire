@@ -510,13 +510,16 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     mod_amt[s] = mod_amount_[s].load(std::memory_order_relaxed);
     const int pol = mod_polarity_[s].load(std::memory_order_relaxed);
     mod_uni[s] = (pol == -1) ? lfo_unipolar : (pol == 1);
-    if ((mod_src[s] == 1 || mod_src[s] == 2) && mod_dst[s] == 5) pan_active = true;  // Lfo/Vel → Pan
+    if (mod_src[s] != 0 && mod_dst[s] == 5) pan_active = true;  // どのソースでも → Pan
   }
 
   bool has_vel = false;
+  bool has_env = false;
   for (std::size_t s = 0; s < kModSlots; ++s) {
-    if (mod_src[s] == 2) { has_vel = true; break; }
+    if (mod_src[s] == 2) has_vel = true;
+    if (mod_src[s] == 3 || mod_src[s] == 4) has_env = true;
   }
+  const bool has_pervoice = has_vel || has_env;
 
   // Velocity ソースは per-voice。velocity はノート内で一定なので、voice ごとの寄与を
   // ブロック先頭で一度だけ各宛先アキュムレータへ畳み込む。
@@ -612,13 +615,36 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
       const float env_level = slot.envelope.tick();
       const float filter_env_level = slot.filter_env.tick();
 
-      // velocity ソースがあれば、この voice の寄与を加えて per-voice に導出する。
-      const DerivedMods m = has_vel
-          ? derive(pitch_semitones_mod + vel_pitch[v], cutoff_octaves_mod + vel_cutoff[v],
-                   vol_mod + vel_vol[v], frame_pos_offset + vel_frame[v], pan_shift + vel_pan[v],
-                   drive_mod + vel_drive[v], warp_mod + vel_warp[v], sync_mod + vel_sync[v],
-                   fm_mod + vel_fm[v])
-          : shared;
+      // per-voice ソース (velocity / envelope) があれば、この voice の寄与を加えて導出する。
+      // velocity はブロック先頭で畳み込み済み、envelope は毎サンプルの値を使う。
+      DerivedMods m;
+      if (has_pervoice) {
+        double a_pitch = pitch_semitones_mod + vel_pitch[v];
+        double a_cutoff = cutoff_octaves_mod + vel_cutoff[v];
+        double a_vol = vol_mod + vel_vol[v];
+        double a_frame = frame_pos_offset + vel_frame[v];
+        float a_pan = pan_shift + vel_pan[v];
+        double a_drive = drive_mod + vel_drive[v];
+        double a_warp = warp_mod + vel_warp[v];
+        double a_sync = sync_mod + vel_sync[v];
+        double a_fm = fm_mod + vel_fm[v];
+        if (has_env) {
+          for (std::size_t s = 0; s < kModSlots; ++s) {
+            float envv;
+            if (mod_src[s] == 3) envv = env_level;
+            else if (mod_src[s] == 4) envv = filter_env_level;
+            else continue;
+            const double sval =
+                static_cast<double>(apply_lfo_polarity(2.0f * envv - 1.0f, mod_uni[s])) * mod_amt[s];
+            apply_mod_destination(mod_dst[s], sval, num_frames_d, kPitchSemitoneRange, kOctaveRange,
+                                  a_pitch, a_cutoff, a_vol, a_frame, a_pan, a_drive, a_warp, a_sync,
+                                  a_fm);
+          }
+        }
+        m = derive(a_pitch, a_cutoff, a_vol, a_frame, a_pan, a_drive, a_warp, a_sync, a_fm);
+      } else {
+        m = shared;
+      }
 
       // FM (kFM_OSC2): osc2 を先に計算して osc1 の位相変調ソースにする。
       // osc2 が無効でも fm>0 なら FM モジュレータとして計算する。
