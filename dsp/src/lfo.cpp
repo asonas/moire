@@ -53,6 +53,9 @@ void LFO::retrigger() noexcept {
 }
 
 float LFO::tick() noexcept {
+  if (retrigger_pending_.exchange(false, std::memory_order_relaxed)) {
+    phase_ = 0.0;
+  }
   const double rate = rate_hz_.load(std::memory_order_relaxed);
   const Waveform wf = waveform_.load(std::memory_order_relaxed);
 

@@ -147,3 +147,14 @@ TEST_CASE("LFO loopback disabled matches legacy wrap") {
     CHECK(withCall[i] == doctest::Approx(legacy[i]));
   }
 }
+
+TEST_CASE("LFO retrigger resets phase on next tick") {
+  moire::LFO lfo;
+  lfo.setSampleRate(kSampleRate);
+  lfo.setRateHz(7.0);
+  lfo.setWaveform(moire::LFO::Waveform::Saw);  // 位相に線形 (2*phase-1)
+  render(lfo, 1234);  // 位相を進める
+  lfo.retrigger();
+  const float first = lfo.tick();  // 位相 0 → Saw = -1
+  CHECK(first == doctest::Approx(-1.0f).epsilon(0.001));
+}
