@@ -2,6 +2,21 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## ワープ・FM のエイリアス対策 (WUB ベース Phase 2-8)
+
+- 2026-06-01 on `feature/warp-fm-antialias`
+
+変更点:
+
+- **warp / FM の読み出しレートに応じた mip レベル選択**: ハードシンクは ratio 分だけ mip を上げて帯域制限していたが、位相歪み (warp) と FM (phase_mod) には同等の補正がなく、高音域で深く掛けるとエイリアスが出ていた。両者を勘案して mip 選択をスケールする
+  - 純粋関数 `warp_rate(warp)` = phase_distort の膝の最大傾き `1/(1-|warp|·kBendRange)`。warp=0 で 1.0、符号対称。`kBendRange` を `phase_distort` と共有する file-scope 定数へ集約
+  - 純粋関数 `mip_phase_rate(inc, ratio, warp, dpm)` = 瞬間読み出しレート magnitude `|inc+dpm|·ratio·warp_rate(warp)`。warp=0 / ratio=1 / dpm=0 で `|inc|` と一致 (従来挙動)
+  - `WavetableVoice` に `last_phase_mod_` を追加し、FM の瞬間レート寄与 `dpm = phase_mod − 前サンプル` を算出して `processSample` の mip 選択に反映
+- **FM 読み出し位相の wrap エッジケース修正** (付随発見の pre-existing バグ): `read_phase` が fp 丸めで 1.0 になると `idx_f == kFrameSize` となり、`i0` を剰余 wrap した後に `frac` を引くと `frac` が巨大化し出力が約 2π に破綻していた。`frac` を wrap 前の整数部から算出するよう修正
+- 近似であることの割り切り: mip でソース帯域を制限する方式のため、warp/FM の非線形が生む高次倍音 (ソースより上) は完全には消えない。through-zero FM・変調指数の可変化は別途
+- DSP テスト +9 (`warp_rate` 4 / `mip_phase_rate` 3 / FM finite 1 / read-phase wrap 回帰 1)。DSP 全 180 cases green、iOS 全 40 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+- これでノート「WUB_Emerge Bass 再現に足りない機能」の設計上の留意点のうち、ワープ三要素のエイリアス不揃いを解消 (sync に加え warp・FM も帯域制限)
+
 ## モジュレーションの接続ごと polarity・ソース拡張・スロット拡張 (WUB ベース Phase 2-7)
 
 - 2026-06-01 on `feature/mod-source-polarity`
