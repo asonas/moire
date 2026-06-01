@@ -8,6 +8,16 @@
 
 namespace moire {
 
+double phase_distort(double phase, double amount) noexcept {
+  if (amount == 0.0) return phase;
+  // 膝点 k を amount で動かす区分線形 bend。[0,k]→[0,0.5], [k,1]→[0.5,1]。
+  // k=0.5 で恒等。amount で k を端へ寄せ、波形の前半/後半を圧縮・伸長する。
+  constexpr double kBendRange = 0.49;  // k を (0.255, 0.745) に収め degenerate を避ける
+  const double k = 0.5 - 0.5 * amount * kBendRange;
+  return phase < k ? 0.5 * phase / k
+                   : 0.5 + 0.5 * (phase - k) / (1.0 - k);
+}
+
 void WavetableVoice::setSampleRate(double sr) noexcept {
   sample_rate_ = sr > 0.0 ? sr : 48000.0;
 }
@@ -21,6 +31,14 @@ void WavetableVoice::setFramePosition(double position) noexcept {
   frame_position_.store(position, std::memory_order_relaxed);
 }
 
+void WavetableVoice::setPhaseWarp(double warp) noexcept {
+  phase_warp_.store(std::clamp(warp, -1.0, 1.0), std::memory_order_relaxed);
+}
+
+double WavetableVoice::phaseWarp() const noexcept {
+  return phase_warp_.load(std::memory_order_relaxed);
+}
+
 void WavetableVoice::resetPhase() noexcept {
   phase_ = 0.0;
 }
@@ -32,6 +50,14 @@ float WavetableVoice::processSample(const WavetableStore& store) noexcept {
 float WavetableVoice::processSample(const WavetableStore& store,
                                     double pitch_factor,
                                     double frame_position_offset) noexcept {
+  return processSample(store, pitch_factor, frame_position_offset,
+                       phase_warp_.load(std::memory_order_relaxed));
+}
+
+float WavetableVoice::processSample(const WavetableStore& store,
+                                    double pitch_factor,
+                                    double frame_position_offset,
+                                    double warp) noexcept {
   const std::size_t i = store.activeIndex();
   const TableSnapshot& snap = store.snapshot(i);
   if (snap.num_frames == 0) return 0.0f;
@@ -56,7 +82,9 @@ float WavetableVoice::processSample(const WavetableStore& store,
   const std::size_t f1 = std::min(f0 + 1, snap.num_frames - 1);
   const float fblend = static_cast<float>(effective_frame - static_cast<double>(f0));
 
-  const double idx_f = phase_ * static_cast<double>(kFrameSize);
+  const double clamped_warp = std::clamp(warp, -1.0, 1.0);
+  const double read_phase = phase_distort(phase_, clamped_warp);
+  const double idx_f = read_phase * static_cast<double>(kFrameSize);
   const std::size_t i0 = static_cast<std::size_t>(idx_f) % kFrameSize;
   const std::size_t i1 = (i0 + 1) % kFrameSize;
   const float frac = static_cast<float>(idx_f - static_cast<double>(i0));

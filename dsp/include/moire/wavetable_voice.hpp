@@ -8,6 +8,11 @@
 
 namespace moire {
 
+// 位相歪み (Phase Distortion / Serum kPD_OSC 相当)。
+// phase ([0,1)) を単調なワープ関数で写し、波形の読み出しポインタを歪ませて倍音を足す。
+// amount は bipolar [-1, 1]、0 で恒等 (k=0.5)。基本周期 (周波数) は変えない。
+double phase_distort(double phase, double amount) noexcept;
+
 class WavetableVoice {
 public:
   WavetableVoice() = default;
@@ -15,22 +20,33 @@ public:
   void setSampleRate(double sr) noexcept;
   void setFrequency(double hz) noexcept;
   void setFramePosition(double position) noexcept;
+  void setPhaseWarp(double warp) noexcept;  // clamp [-1, 1]。0 = 歪みなし。
   void resetPhase() noexcept;
+
+  double phaseWarp() const noexcept;  // Observation (test 用)
 
   // RT thread から呼ぶ。store の active snapshot を tri-linear で参照する。
   float processSample(const WavetableStore& store) noexcept;
 
   // RT thread。pitch_factor は phase_increment への倍率 (1.0 = 変調なし)、
   // frame_position_offset は frame_position に加算するオフセット (0.0 = 変調なし)。
+  // phase warp は内部 atomic を使う。
   float processSample(const WavetableStore& store,
                       double pitch_factor,
                       double frame_position_offset) noexcept;
+
+  // RT thread。warp を明示的に渡す版。LFO / mod matrix 変調用。
+  float processSample(const WavetableStore& store,
+                      double pitch_factor,
+                      double frame_position_offset,
+                      double warp) noexcept;
 
 private:
   double sample_rate_ = 48000.0;
   double phase_ = 0.0;
   std::atomic<double> phase_increment_{0.0};
   std::atomic<double> frame_position_{0.0};
+  std::atomic<double> phase_warp_{0.0};
 };
 
 }  // namespace moire
