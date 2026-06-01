@@ -2,6 +2,23 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## フィルタドライブ (WUB ベース Phase 2-3)
+
+- 2026-06-01 on `feature/filter-drive`
+
+変更点:
+
+- VoiceFilter (ZDF SVF) に**入力段ドライブ (非線形飽和)** を追加。master 段の Distortion とは独立に、フィルタ自体へサチュレーションを掛けて Serum の「ワブルの開閉に歪みの濃淡が乗る」質感を再現する
+  - `Filter::setDrive(drive)` [0,1]。`drive=0` は完全バイパス (恒等)。pre-gain `G = 1 + drive*4` を掛けた `tanh(G*x)/G` で、小振幅は透過・大振幅で圧縮+倍音を付加 (tanh は奇関数なので奇数次倍音)
+  - LFO / mod マトリクスから毎サンプル変調するため `process(input, cutoff_hz, drive)` の 3 引数版を追加 (2 引数版は atomic drive を使い委譲)
+  - `Synth::setFilterDrive`、`base_filter_drive_` を追加。`renderFrames` は `modulated_drive = clamp(base + drive_mod, 0, 1)` を 3 引数 process へ渡す
+- mod マトリクスの宛先に **FilterDrive (dest=6)** を追加 (`LfoDestination::FilterDrive`、`apply_mod_destination` case 6)。1 つの LFO を cutoff と filter drive へ同時ルーティングできる
+- ブリッジ: `MoireDSPKernel.setFilterDrive(_:)`、`AudioEngine` 経由で露出
+- UI: `FilterPanel` に Drive ノブ、`ModMatrixPanel` の宛先に "Drive" を追加
+- WUB Bass パッチに適用: フィルタ base drive 0.4 + 同じ LFO を mod スロット経由で FilterDrive にも送り (amount 0.4)、カットオフ開閉に同期してグロウルが増減する
+- DSP テスト +9 (filter drive 7 / synth 統合 2)、iOS テスト +2 (`testFilterDriveChangesOutput` / `testModMatrixFilterDriveDestinationChangesOutput`)。DSP 全 green、iOS 全 30 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+- 後続: オシレータのワープ (位相歪み・シンク・FM)、mod ソース拡張 (複数 LFO / エンベロープ / velocity)
+
 ## Mod マトリクス (WUB ベース Phase 2-2)
 
 - 2026-06-01 on `feature/mod-matrix`
