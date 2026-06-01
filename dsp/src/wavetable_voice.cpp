@@ -132,9 +132,12 @@ float WavetableVoice::processSample(const WavetableStore& store,
   // sync で位相をラップしてから bend を掛ける。sync=0 / warp=0 はそれぞれ恒等。
   const double read_phase = phase_distort(phase_sync(pm_phase, sync_amt), clamped_warp);
   const double idx_f = read_phase * static_cast<double>(kFrameSize);
-  const std::size_t i0 = static_cast<std::size_t>(idx_f) % kFrameSize;
+  // frac は wrap 前の整数部から求める。read_phase が fp 丸めで 1.0 になると
+  // idx_f == kFrameSize となり、i0 を剰余で wrap した後に引くと frac が巨大化するため。
+  const std::size_t idx_int = static_cast<std::size_t>(idx_f);
+  const float frac = static_cast<float>(idx_f - static_cast<double>(idx_int));
+  const std::size_t i0 = idx_int % kFrameSize;
   const std::size_t i1 = (i0 + 1) % kFrameSize;
-  const float frac = static_cast<float>(idx_f - static_cast<double>(i0));
 
   auto lerp_phase = [&](const std::array<float, kFrameSize>& lvl) noexcept {
     return lvl[i0] * (1.0f - frac) + lvl[i1] * frac;

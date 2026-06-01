@@ -129,6 +129,22 @@ TEST_CASE("WavetableVoice: phase warp 0 matches the unwarped output (bypass)") {
   }
 }
 
+TEST_CASE("WavetableVoice: read phase wrapping to exactly 1.0 stays in range") {
+  // phase_mod が微小負値だと pm_phase = frac(phase_ + phase_mod) が fp 丸めで 1.0 になり、
+  // idx_f == kFrameSize となる。i0 は剰余で 0 に wrap するが、frac の算出が破綻しないこと。
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  moire::WavetableVoice v;
+  v.setSampleRate(48000.0);
+  v.setFrequency(0.0);  // phase_ は 0 のまま
+
+  const float out = v.processSample(store, 1.0, 0.0, 0.0, 0.0, -1e-18);
+  CHECK(std::isfinite(out));
+  CHECK(std::abs(out) <= 1.001f);
+}
+
 TEST_CASE("WavetableVoice: phase warp adds harmonics to a sine table") {
   // mip level 0 になる低めの周波数 (整数サイクルが FFT bin に乗る) を選び、
   // mipmap の平滑化を避けて warp による倍音生成を測る。
