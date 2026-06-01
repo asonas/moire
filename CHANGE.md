@@ -2,6 +2,23 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## オシレータのハードシンク (WUB ベース Phase 2-5)
+
+- 2026-06-01 on `feature/osc-sync`
+
+変更点:
+
+- WavetableOscillator に**ハードシンク (Serum kSync 相当・シングルオシレータ)** を追加。位相歪みに続くワープ第二弾で、シンク特有のリッチな倍音を足す (FM `kFM_OSC2` は後続)
+  - 純粋関数 `sync_ratio(amount)`（unipolar [0,1] → 読み出しレート倍率、0 で 1）と `phase_sync(phase, amount) = frac(phase * ratio)`。基本周期ごとに波形を複数回読み直し倍音を足す (基本周波数は不変)
+  - `WavetableVoice::setSyncAmount` [0,1]、読み出し位相を `phase_distort(phase_sync(phase, sync), warp)` で位相歪みと合成。エイリアス低減のため mip レベルを sync_ratio 倍にスケール
+  - warp と sync を明示的に渡す 5 引数 processSample を追加 (LFO / mod matrix 変調用)
+  - `Synth::setOsc1Sync`/`setOsc2Sync` + base atomic。mod マトリクス宛先に **OscSync (dest=8)** を追加 (`apply_mod_destination` case 8)。OscSync mod は osc1 に適用
+- ブリッジ: `MoireDSPKernel.setOsc1Sync(_:)`/`setOsc2Sync(_:)`、`AudioEngine` 経由で露出
+- UI: `OscillatorPanel` の各 osc 行に Sync ノブ、`ModMatrixPanel` の宛先に "Sync" を追加
+- WUB Bass パッチに適用: osc1 base sync 0.2 + 同じ LFO を mod スロット 2 経由で OscSync にも送り (amount 0.3)、シンク倍音がワブルに乗る
+- DSP テスト +12 (sync_ratio/phase_sync 3 / WavetableVoice 7 / synth 2)、iOS テスト +2 (`testOsc1SyncChangesOutput` / `testModMatrixOscSyncDestinationChangesOutput`)。DSP 全 green、iOS 全 34 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+- 後続: FM (kFM_OSC2)、mod ソース拡張 (複数 LFO / エンベロープ / velocity)
+
 ## オシレータの位相歪み (WUB ベース Phase 2-4)
 
 - 2026-06-01 on `feature/osc-warp`

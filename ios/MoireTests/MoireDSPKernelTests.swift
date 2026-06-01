@@ -78,6 +78,44 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertTrue(differs)
     }
 
+    func testOsc1SyncChangesOutput() {
+        func render(_ sync: Double) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setOsc1Sync(sync)
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let clean = render(0.0)
+        let synced = render(0.5)
+        var differs = false
+        for i in 0..<min(clean.count, synced.count) where abs(clean[i] - synced[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
+    func testModMatrixOscSyncDestinationChangesOutput() {
+        func render(_ routeSync: Bool) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setLfoRate(5.0)
+            kernel.setLfoPolarity(1)  // unipolar
+            if routeSync { kernel.setModSlot(0, source: 1, destination: 8, amount: 1.0) }  // Lfo -> OscSync
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let noSync = render(false)
+        let syncMod = render(true)
+        var differs = false
+        for i in 0..<min(noSync.count, syncMod.count) where abs(noSync[i] - syncMod[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
     func testDistortionChangesOutput() {
         func render(_ distort: Bool) -> [Float] {
             let kernel = MoireDSPKernel(sampleRate: 48000)

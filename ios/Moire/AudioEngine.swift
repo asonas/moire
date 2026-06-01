@@ -122,6 +122,9 @@ final class AudioEngine {
     /// 位相歪み (Phase Distortion) [-1, 1]。0 = 歪みなし。
     func setOsc1Warp(_ warp: Double) { kernel.setOsc1Warp(warp) }
     func setOsc2Warp(_ warp: Double) { kernel.setOsc2Warp(warp) }
+    /// ハードシンク (kSync) [0, 1]。0 = シンクなし。
+    func setOsc1Sync(_ sync: Double) { kernel.setOsc1Sync(sync) }
+    func setOsc2Sync(_ sync: Double) { kernel.setOsc2Sync(sync) }
 
     /// ADSR Attack 時間 (秒)。
     func setAttack(seconds: Double) {

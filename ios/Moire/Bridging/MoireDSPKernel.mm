@@ -90,6 +90,8 @@
 - (void)setOsc2Enabled:(BOOL)enabled { _synth->setOsc2Enabled(enabled); }
 - (void)setOsc1Warp:(double)warp { _synth->setOsc1Warp(warp); }
 - (void)setOsc2Warp:(double)warp { _synth->setOsc2Warp(warp); }
+- (void)setOsc1Sync:(double)sync { _synth->setOsc1Sync(sync); }
+- (void)setOsc2Sync:(double)sync { _synth->setOsc2Sync(sync); }
 
 - (NSUInteger)numFrames {
     return static_cast<NSUInteger>(_synth->numFrames());

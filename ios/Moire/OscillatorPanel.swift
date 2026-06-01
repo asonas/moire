@@ -13,6 +13,8 @@ struct OscillatorPanel: View {
     @Binding var osc2Enabled: Bool
     @Binding var osc1Warp: Double
     @Binding var osc2Warp: Double
+    @Binding var osc1Sync: Double
+    @Binding var osc2Sync: Double
     let frameMax: Double
     let onWavetableChange: (String) -> Void
 
@@ -35,6 +37,7 @@ struct OscillatorPanel: View {
                 level: $osc1Level,
                 frame: $osc1FramePosition,
                 warp: $osc1Warp,
+                sync: $osc1Sync,
                 isToggleVisible: false
             )
 
@@ -47,6 +50,7 @@ struct OscillatorPanel: View {
                 level: $osc2Level,
                 frame: $osc2FramePosition,
                 warp: $osc2Warp,
+                sync: $osc2Sync,
                 isToggleVisible: true
             )
             .opacity(osc2Enabled ? 1.0 : 0.55)
@@ -60,6 +64,8 @@ struct OscillatorPanel: View {
         .onChange(of: osc2FramePosition) { _, v in engine.setOsc2FramePosition(v) }
         .onChange(of: osc1Warp) { _, v in engine.setOsc1Warp(v) }
         .onChange(of: osc2Warp) { _, v in engine.setOsc2Warp(v) }
+        .onChange(of: osc1Sync) { _, v in engine.setOsc1Sync(v) }
+        .onChange(of: osc2Sync) { _, v in engine.setOsc2Sync(v) }
     }
 
     private func oscillatorRow(
@@ -69,6 +75,7 @@ struct OscillatorPanel: View {
         level: Binding<Double>,
         frame: Binding<Double>,
         warp: Binding<Double>,
+        sync: Binding<Double>,
         isToggleVisible: Bool
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -95,6 +102,10 @@ struct OscillatorPanel: View {
                 .disabled(!enabled.wrappedValue || frameMax <= 0)
                 KnobControl(title: "Warp", value: warp, range: -1.0...1.0, defaultValue: 0.0, size: 58) {
                     String(format: "%+.0f%%", $0 * 100.0)
+                }
+                .disabled(!enabled.wrappedValue)
+                KnobControl(title: "Sync", value: sync, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+                    String(format: "%.0f%%", $0 * 100.0)
                 }
                 .disabled(!enabled.wrappedValue)
             }

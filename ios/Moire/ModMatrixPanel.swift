@@ -7,7 +7,7 @@ struct ModMatrixPanel: View {
     @Binding var modDest: [Int]
     @Binding var modAmount: [Double]
 
-    private let destLabels = ["—", "Pitch", "Cutoff", "Volume", "Frame", "Pan", "Drive", "Warp"]
+    private let destLabels = ["—", "Pitch", "Cutoff", "Volume", "Frame", "Pan", "Drive", "Warp", "Sync"]
 
     var body: some View {
         ModulePanel(title: "Matrix", subtitle: "LFO ×4") {
