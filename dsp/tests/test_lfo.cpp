@@ -158,3 +158,46 @@ TEST_CASE("LFO retrigger resets phase on next tick") {
   const float first = lfo.tick();  // 位相 0 → Saw = -1
   CHECK(first == doctest::Approx(-1.0f).epsilon(0.001));
 }
+
+TEST_CASE("LFO loopback keeps phase within loop region after intro") {
+  moire::LFO lfo;
+  lfo.setSampleRate(kSampleRate);
+  lfo.setRateHz(1.0);
+  lfo.setWaveform(moire::LFO::Waveform::Saw);
+  lfo.setLoopback(true, 0.5, 0.75);  // intro 0->0.75 を一度、以降 [0.5,0.75]
+  lfo.retrigger();
+  // intro を十分に通過するまで進める (rate 1Hz, 48k sr → 0.75 周到達まで 36000 サンプル)
+  render(lfo, 40000);
+  // 以降は phase ∈ [0.5, 0.75) に留まる → Saw 出力 ∈ [0.0, 0.5)
+  auto out = render(lfo, 4800);
+  for (float s : out) {
+    const float phase = (s + 1.0f) * 0.5f;
+    CHECK(phase >= 0.5f - 0.01f);
+    CHECK(phase < 0.75f + 0.01f);
+  }
+}
+
+TEST_CASE("LFO loopback plays intro once then loops") {
+  moire::LFO lfo;
+  lfo.setSampleRate(kSampleRate);
+  lfo.setRateHz(1.0);
+  lfo.setWaveform(moire::LFO::Waveform::Saw);
+  lfo.setLoopback(true, 0.5, 0.75);
+  lfo.retrigger();
+  // 最初の数百サンプルは intro (phase < 0.5) に居る → Saw 出力 < 0
+  const float early = lfo.tick();
+  CHECK(early < 0.0f);  // phase ~0 → -1 付近
+}
+
+TEST_CASE("LFO loopback with start>=end falls back to full wrap") {
+  moire::LFO lfo;
+  lfo.setSampleRate(kSampleRate);
+  lfo.setRateHz(7.0);
+  lfo.setWaveform(moire::LFO::Waveform::Saw);
+  lfo.setLoopback(true, 0.8, 0.2);  // span <= 0
+  auto out = render(lfo, 14000);  // 7Hz/48k: ~2 周分。全域を走査するのに十分
+  float min_v = 1.0f, max_v = -1.0f;
+  for (float s : out) { min_v = std::min(min_v, s); max_v = std::max(max_v, s); }
+  CHECK(min_v < -0.8f);  // 全域を走査している
+  CHECK(max_v > 0.8f);
+}

@@ -88,7 +88,18 @@ float LFO::tick() noexcept {
   }
 
   phase_ += rate / sample_rate_;
-  if (phase_ >= 1.0) phase_ -= 1.0;
+  if (loop_enabled_.load(std::memory_order_relaxed)) {
+    const double ls = loop_start_.load(std::memory_order_relaxed);
+    const double le = loop_end_.load(std::memory_order_relaxed);
+    const double span = le - ls;
+    if (span > 0.0) {
+      while (phase_ >= le) phase_ -= span;
+    } else if (phase_ >= 1.0) {
+      phase_ -= 1.0;
+    }
+  } else if (phase_ >= 1.0) {
+    phase_ -= 1.0;
+  }
 
   return out;
 }
