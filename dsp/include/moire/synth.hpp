@@ -97,7 +97,7 @@ class Synth {
   void setLfoPolarity(int polarity) noexcept;
 
   // Mod マトリクス (main thread)。1 ソースを複数宛先へ amount 付きでルーティングする。
-  // index は [0, kModSlots)。source: 0=None, 1=Lfo。
+  // index は [0, kModSlots)。source: 0=None, 1=Lfo, 2=Velocity(per-voice)。
   // destination: 0=None,1=Pitch,2=Cutoff,3=Volume,4=FramePosition,5=Pan,6=FilterDrive。amount は [-1, 1]。
   // 既存の単一 LFO dest / filter env と並存 (加算)。全スロット None で挙動不変。
   static constexpr std::size_t kModSlots = 4;
@@ -170,6 +170,7 @@ class Synth {
     float pan_l = 0.7071068f;
     float pan_r = 0.7071068f;
     double base_freq_hz = 0.0;
+    float velocity01 = 1.0f;  // [0,1]。mod source=Velocity 用。noteOn で velocity/127 を格納。
   };
 
   VoiceSlot& allocateVoice() noexcept;

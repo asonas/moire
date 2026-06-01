@@ -388,8 +388,8 @@ Synth::VoiceSlot& Synth::allocateVoice() noexcept {
 }
 
 void Synth::noteOn(int midi, int velocity) noexcept {
-  (void)velocity;
   if (midi < 0 || midi > 127) return;
+  const float velocity01 = std::clamp(velocity, 0, 127) / 127.0f;
 
   const int n = unison_count_.load(std::memory_order_relaxed);
   const double detune_cents = unison_detune_cents_.load(std::memory_order_relaxed);
@@ -428,6 +428,7 @@ void Synth::noteOn(int midi, int velocity) noexcept {
     slot.pan_position = static_cast<float>(pan_offset);
     compute_pan_gains(slot.pan_position, slot.pan_l, slot.pan_r);
     slot.base_freq_hz = hz;
+    slot.velocity01 = velocity01;
     slot.voice.setFrequency(hz);
     slot.voice2.setFrequency(hz);
     slot.envelope.noteOn();
@@ -509,8 +510,62 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     mod_amt[s] = mod_amount_[s].load(std::memory_order_relaxed);
     const int pol = mod_polarity_[s].load(std::memory_order_relaxed);
     mod_uni[s] = (pol == -1) ? lfo_unipolar : (pol == 1);
-    if (mod_src[s] == 1 && mod_dst[s] == 5) pan_active = true;  // Lfo → Pan
+    if ((mod_src[s] == 1 || mod_src[s] == 2) && mod_dst[s] == 5) pan_active = true;  // Lfo/Vel → Pan
   }
+
+  bool has_vel = false;
+  for (std::size_t s = 0; s < kModSlots; ++s) {
+    if (mod_src[s] == 2) { has_vel = true; break; }
+  }
+
+  // Velocity ソースは per-voice。velocity はノート内で一定なので、voice ごとの寄与を
+  // ブロック先頭で一度だけ各宛先アキュムレータへ畳み込む。
+  std::array<double, kNumVoices> vel_pitch{}, vel_cutoff{}, vel_vol{}, vel_frame{};
+  std::array<float, kNumVoices> vel_pan{};
+  std::array<double, kNumVoices> vel_drive{}, vel_warp{}, vel_sync{}, vel_fm{};
+  if (has_vel) {
+    for (std::size_t v = 0; v < kNumVoices; ++v) {
+      auto& slot = voices_[v];
+      if (!slot.active.load(std::memory_order_acquire)) continue;
+      const float vel_raw = 2.0f * slot.velocity01 - 1.0f;  // [0,1] → [-1,1]
+      for (std::size_t s = 0; s < kModSlots; ++s) {
+        if (mod_src[s] != 2) continue;
+        const double sval = static_cast<double>(apply_lfo_polarity(vel_raw, mod_uni[s])) * mod_amt[s];
+        apply_mod_destination(mod_dst[s], sval, num_frames_d, kPitchSemitoneRange, kOctaveRange,
+                              vel_pitch[v], vel_cutoff[v], vel_vol[v], vel_frame[v], vel_pan[v],
+                              vel_drive[v], vel_warp[v], vel_sync[v], vel_fm[v]);
+      }
+    }
+  }
+
+  // 宛先別アキュムレータから実際の変調値を導出する (LFO 経路と velocity 経路で共用)。
+  struct DerivedMods {
+    double osc1_pitch_factor;
+    double osc2_pitch_factor;
+    float vol_factor;
+    double cutoff_lfo_octaves;
+    double modulated_drive;
+    double modulated_osc1_warp;
+    double modulated_osc1_sync;
+    double modulated_fm;
+    double frame_pos_offset;
+    float pan_shift;
+  };
+  auto derive = [&](double pitch_semi, double cutoff_oct, double vol, double frame_off, float pan_sh,
+                    double drive, double warp, double sync, double fm) -> DerivedMods {
+    const double lfo_pitch_factor = std::pow(2.0, pitch_semi / 12.0);
+    return DerivedMods{
+        lfo_pitch_factor * osc1_pitch_factor_base,
+        lfo_pitch_factor * osc2_pitch_factor_base,
+        static_cast<float>(1.0 + vol * 0.5),
+        cutoff_oct,
+        std::clamp(base_drive + drive, 0.0, 1.0),
+        std::clamp(base_osc1_warp + warp, -1.0, 1.0),
+        std::clamp(base_osc1_sync + sync, 0.0, 1.0),
+        std::clamp(base_fm + fm, 0.0, 1.0),
+        frame_off,
+        pan_sh};
+  };
 
   for (std::uint32_t i = 0; i < frameCount; ++i) {
     const float lfo_raw = lfo_.tick();  // [-1, 1]。スロットごとに polarity を変えるため生値を保持。
@@ -542,59 +597,60 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
                             pan_shift, drive_mod, warp_mod, sync_mod, fm_mod);
     }
 
-    const double modulated_drive = std::clamp(base_drive + drive_mod, 0.0, 1.0);
-    // OscWarp / OscSync mod は osc1 (PD/sync リード) に適用。osc2 は base のみ。
-    const double modulated_osc1_warp = std::clamp(base_osc1_warp + warp_mod, -1.0, 1.0);
-    const double modulated_osc1_sync = std::clamp(base_osc1_sync + sync_mod, 0.0, 1.0);
-    const double modulated_fm = std::clamp(base_fm + fm_mod, 0.0, 1.0);
-
-    const double lfo_pitch_factor = std::pow(2.0, pitch_semitones_mod / 12.0);
-    const float vol_factor = static_cast<float>(1.0 + vol_mod * 0.5);
-    const double cutoff_lfo_octaves = cutoff_octaves_mod;
-
-    const double osc1_pitch_factor = lfo_pitch_factor * osc1_pitch_factor_base;
-    const double osc2_pitch_factor = lfo_pitch_factor * osc2_pitch_factor_base;
+    // LFO 経路のみの派生値。velocity ソースが無い voice はこれを共用する (fast path)。
+    const DerivedMods shared = derive(pitch_semitones_mod, cutoff_octaves_mod, vol_mod,
+                                      frame_pos_offset, pan_shift, drive_mod, warp_mod,
+                                      sync_mod, fm_mod);
 
     float sum_l = 0.0f;
     float sum_r = 0.0f;
     float osc1_sum = 0.0f;
     float osc2_sum = 0.0f;
-    for (auto& slot : voices_) {
+    for (std::size_t v = 0; v < kNumVoices; ++v) {
+      auto& slot = voices_[v];
       if (!slot.active.load(std::memory_order_acquire)) continue;
       const float env_level = slot.envelope.tick();
       const float filter_env_level = slot.filter_env.tick();
 
+      // velocity ソースがあれば、この voice の寄与を加えて per-voice に導出する。
+      const DerivedMods m = has_vel
+          ? derive(pitch_semitones_mod + vel_pitch[v], cutoff_octaves_mod + vel_cutoff[v],
+                   vol_mod + vel_vol[v], frame_pos_offset + vel_frame[v], pan_shift + vel_pan[v],
+                   drive_mod + vel_drive[v], warp_mod + vel_warp[v], sync_mod + vel_sync[v],
+                   fm_mod + vel_fm[v])
+          : shared;
+
       // FM (kFM_OSC2): osc2 を先に計算して osc1 の位相変調ソースにする。
       // osc2 が無効でも fm>0 なら FM モジュレータとして計算する。
-      const bool need_osc2 = osc2_enabled || modulated_fm > 0.0;
+      const bool need_osc2 = osc2_enabled || m.modulated_fm > 0.0;
       float sample2 = 0.0f;
       if (need_osc2) {
-        sample2 = slot.voice2.processSample(store_, osc2_pitch_factor, frame_pos_offset,
+        sample2 = slot.voice2.processSample(store_, m.osc2_pitch_factor, m.frame_pos_offset,
                                             base_osc2_warp, base_osc2_sync);
       }
-      const double fm_phase_mod = static_cast<double>(sample2) * modulated_fm;
+      const double fm_phase_mod = static_cast<double>(sample2) * m.modulated_fm;
 
       const float sample1 =
-          slot.voice.processSample(store_, osc1_pitch_factor, frame_pos_offset,
-                                   modulated_osc1_warp, modulated_osc1_sync, fm_phase_mod);
+          slot.voice.processSample(store_, m.osc1_pitch_factor, m.frame_pos_offset,
+                                   m.modulated_osc1_warp, m.modulated_osc1_sync, fm_phase_mod);
       osc1_sum += sample1 * static_cast<float>(osc1_level) * slot.cluster_gain;
       float mixed = sample1 * static_cast<float>(osc1_level);
       if (osc2_enabled) {
         osc2_sum += sample2 * static_cast<float>(osc2_level) * slot.cluster_gain;
         mixed += sample2 * static_cast<float>(osc2_level);
       }
-      const float raw = mixed * env_level * slot.cluster_gain * vol_factor;
+      const float raw = mixed * env_level * slot.cluster_gain * m.vol_factor;
 
       const double total_cutoff_octaves =
           filter_env_depth_val * static_cast<double>(filter_env_level) * kOctaveRange
-          + cutoff_lfo_octaves;
+          + m.cutoff_lfo_octaves;
       const double modulated_cutoff = base_cutoff * std::pow(2.0, total_cutoff_octaves);
-      const float filtered = slot.filter.process(raw, modulated_cutoff, modulated_drive);
+      const float filtered = slot.filter.process(raw, modulated_cutoff, m.modulated_drive);
 
       float effective_pan_l = slot.pan_l;
       float effective_pan_r = slot.pan_r;
       if (pan_active) {
-        const float effective_pan_position = std::clamp(slot.pan_position + pan_shift, -1.0f, 1.0f);
+        const float effective_pan_position = std::clamp(slot.pan_position + m.pan_shift, -1.0f, 1.0f);
         compute_pan_gains(effective_pan_position, effective_pan_l, effective_pan_r);
       }
 

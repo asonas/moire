@@ -527,6 +527,69 @@ TEST_CASE("Synth: each slot resolves its own polarity independently") {
   CHECK(differs);
 }
 
+TEST_CASE("Synth: mod source Velocity routes note velocity to cutoff") {
+  // source=Velocity(2) を Cutoff へ繋ぐと、ノートオン時の velocity の違いで出力が変わる。
+  auto render = [](int velocity) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    std::vector<float> saw(moire::kFrameSize);
+    for (std::size_t i = 0; i < saw.size(); ++i) {
+      saw[i] = 2.0f * static_cast<float>(i) / static_cast<float>(saw.size() - 1) - 1.0f;
+    }
+    synth.loadWavetable(saw, 1);
+    synth.setFilterType(0);  // LPF
+    synth.setFilterCutoff(400.0);
+    synth.setAttack(0.002);
+    synth.setSustain(1.0);
+    synth.setModSlot(0, 2, 2, 1.0);          // Velocity -> Cutoff
+    synth.setModSlotPolarity(0, 1);          // unipolar (velocity[0,1] を素直に使う)
+    synth.noteOn(48, velocity);
+    std::vector<float> buf(4096, 0.0f), bufR(4096, 0.0f);
+    synth.renderFrames(4096, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto soft = render(30);
+  const auto hard = render(120);
+  double meanAbsDiff = 0.0;
+  for (std::size_t i = 0; i < soft.size(); ++i) {
+    meanAbsDiff += std::abs(soft[i] - hard[i]);
+  }
+  meanAbsDiff /= soft.size();
+  CHECK(meanAbsDiff > 0.01);
+}
+
+TEST_CASE("Synth: per-slot polarity also applies to a Velocity source") {
+  // 同一 velocity でも、velocity ソースのスロット polarity を bipolar / unipolar で
+  // 切り替えると cutoff へのオフセットが変わり出力が変化する。
+  auto render = [](int slotPolarity) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    std::vector<float> saw(moire::kFrameSize);
+    for (std::size_t i = 0; i < saw.size(); ++i) {
+      saw[i] = 2.0f * static_cast<float>(i) / static_cast<float>(saw.size() - 1) - 1.0f;
+    }
+    synth.loadWavetable(saw, 1);
+    synth.setFilterType(0);  // LPF
+    synth.setFilterCutoff(400.0);
+    synth.setAttack(0.002);
+    synth.setSustain(1.0);
+    synth.setModSlot(0, 2, 2, 1.0);  // Velocity -> Cutoff
+    synth.setModSlotPolarity(0, slotPolarity);
+    synth.noteOn(48, 100);
+    std::vector<float> buf(4096, 0.0f), bufR(4096, 0.0f);
+    synth.renderFrames(4096, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto bipolar = render(0);
+  const auto unipolar = render(1);
+  double meanAbsDiff = 0.0;
+  for (std::size_t i = 0; i < bipolar.size(); ++i) {
+    meanAbsDiff += std::abs(bipolar[i] - unipolar[i]);
+  }
+  meanAbsDiff /= bipolar.size();
+  CHECK(meanAbsDiff > 0.01);
+}
+
 TEST_CASE("Synth: default has no active voice and outputs silence") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);
