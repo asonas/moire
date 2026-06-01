@@ -46,6 +46,7 @@ class Synth {
   void setFilterCutoff(double hz) noexcept;
   void setFilterResonance(double q) noexcept;
   void setFilterType(int type) noexcept;  // 0=LPF, 1=HPF, 2=BPF
+  void setFilterDrive(double drive) noexcept;  // [0, 1]。フィルタ入力段の飽和。
 
   // Filter envelope (main thread)。Amp envelope と独立に Attack/Decay/Sustain/Release を持つ。
   void setFilterEnvAttack(double seconds) noexcept;

@@ -77,6 +77,30 @@ TEST_CASE("apply_lfo_polarity: unipolar maps to [0, 1]") {
   CHECK(moire::apply_lfo_polarity(0.0f, true) == doctest::Approx(0.5f));
 }
 
+TEST_CASE("Synth: filter drive changes the output") {
+  auto render = [](double drive) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterType(0);  // LPF
+    synth.setFilterCutoff(15000.0);
+    synth.setFilterResonance(0.707);
+    synth.setFilterDrive(drive);
+    synth.noteOn(69, 127);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto clean = render(0.0);
+  const auto driven = render(1.0);
+  bool differs = false;
+  for (std::size_t i = 0; i < clean.size(); ++i) {
+    if (std::abs(clean[i] - driven[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: unipolar polarity changes cutoff-modulated output vs bipolar") {
   auto render = [](int polarity) {
     moire::Synth synth;

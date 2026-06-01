@@ -21,6 +21,10 @@ void Filter::setType(Type type) noexcept {
   type_.store(type, std::memory_order_relaxed);
 }
 
+void Filter::setDrive(double drive) noexcept {
+  drive_.store(std::clamp(drive, 0.0, 1.0), std::memory_order_relaxed);
+}
+
 double Filter::cutoffHz() const noexcept {
   return cutoff_hz_.load(std::memory_order_relaxed);
 }
@@ -31,6 +35,10 @@ double Filter::resonance() const noexcept {
 
 Filter::Type Filter::type() const noexcept {
   return type_.load(std::memory_order_relaxed);
+}
+
+double Filter::drive() const noexcept {
+  return drive_.load(std::memory_order_relaxed);
 }
 
 void Filter::reset() noexcept {
@@ -45,9 +53,26 @@ float Filter::process(float input) noexcept {
   return process(input, cutoff);
 }
 
+// drive [0,1] → 入力段の非線形飽和。0 は恒等 (bypass)。
+// pre-gain G = 1 + drive * kDriveMax を掛けた tanh を /G で正規化することで、
+// 小振幅は透過 (slope→1)、大振幅はサチュレートして倍音と圧縮を加える。
+static constexpr double kDriveMax = 4.0;
+
+static double saturate_input(double x, double drive) noexcept {
+  if (drive <= 0.0) return x;
+  const double g = 1.0 + drive * kDriveMax;
+  return std::tanh(g * x) / g;
+}
+
 float Filter::process(float input, double cutoff_hz) noexcept {
+  const double drive = drive_.load(std::memory_order_relaxed);
+  return process(input, cutoff_hz, drive);
+}
+
+float Filter::process(float input, double cutoff_hz, double drive) noexcept {
   const double q = resonance_.load(std::memory_order_relaxed);
   const Type type = type_.load(std::memory_order_relaxed);
+  drive = std::clamp(drive, 0.0, 1.0);
 
   const double cutoff = std::clamp(cutoff_hz, 20.0, 20000.0);
   const double g = std::tan(kPi * cutoff / sample_rate_);
@@ -56,7 +81,7 @@ float Filter::process(float input, double cutoff_hz) noexcept {
   const double a2 = g * a1;
   const double a3 = g * a2;
 
-  const double in_d = static_cast<double>(input);
+  const double in_d = saturate_input(static_cast<double>(input), drive);
   const double v3 = in_d - static_cast<double>(ic2eq_);
   const double v1 = a1 * static_cast<double>(ic1eq_) + a2 * v3;
   const double v2 = static_cast<double>(ic2eq_) + a2 * static_cast<double>(ic1eq_) + a3 * v3;

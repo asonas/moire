@@ -123,6 +123,10 @@ void Synth::setFilterType(int type) noexcept {
   for (auto& slot : voices_) slot.filter.setType(t);
 }
 
+void Synth::setFilterDrive(double drive) noexcept {
+  for (auto& slot : voices_) slot.filter.setDrive(drive);
+}
+
 void Synth::setFilterEnvAttack(double seconds) noexcept {
   for (auto& slot : voices_) slot.filter_env.setAttackSeconds(seconds);
 }
