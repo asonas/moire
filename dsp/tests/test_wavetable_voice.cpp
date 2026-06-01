@@ -7,6 +7,32 @@
 #include <cmath>
 #include <vector>
 
+TEST_CASE("sync_ratio: 1 at amount 0, monotonic increasing to kSyncMax at amount 1") {
+  CHECK(moire::sync_ratio(0.0) == doctest::Approx(1.0));
+  CHECK(moire::sync_ratio(-1.0) == doctest::Approx(1.0));  // amount<=0 は ratio 1
+  double prev = moire::sync_ratio(0.0);
+  for (double a = 0.05; a <= 1.0; a += 0.05) {
+    const double r = moire::sync_ratio(a);
+    CHECK(r >= prev);
+    prev = r;
+  }
+  CHECK(moire::sync_ratio(1.0) > 1.0);
+}
+
+TEST_CASE("phase_sync: amount 0 is identity") {
+  for (double p = 0.0; p < 1.0; p += 0.05) {
+    CHECK(moire::phase_sync(p, 0.0) == doctest::Approx(p));
+  }
+}
+
+TEST_CASE("phase_sync: wraps as frac(phase * ratio)") {
+  // ratio R に対し phase_sync(p, amount) == frac(p * R)。
+  const double r2 = moire::sync_ratio(0.4);
+  const double p = 0.6;
+  const double expected = p * r2 - std::floor(p * r2);
+  CHECK(moire::phase_sync(p, 0.4) == doctest::Approx(expected));
+}
+
 TEST_CASE("phase_distort: amount 0 is identity") {
   for (double p = 0.0; p < 1.0; p += 0.05) {
     CHECK(moire::phase_distort(p, 0.0) == doctest::Approx(p));
@@ -35,6 +61,15 @@ TEST_CASE("WavetableVoice: phase warp defaults to 0 and clamps to [-1, 1]") {
   CHECK(v.phaseWarp() == doctest::Approx(-1.0));
   v.setPhaseWarp(5.0);
   CHECK(v.phaseWarp() == doctest::Approx(1.0));
+}
+
+TEST_CASE("WavetableVoice: sync defaults to 0 and clamps to [0, 1]") {
+  moire::WavetableVoice v;
+  CHECK(v.syncAmount() == doctest::Approx(0.0));
+  v.setSyncAmount(-5.0);
+  CHECK(v.syncAmount() == doctest::Approx(0.0));
+  v.setSyncAmount(5.0);
+  CHECK(v.syncAmount() == doctest::Approx(1.0));
 }
 
 TEST_CASE("WavetableVoice: output stays finite across all warp values") {
@@ -122,6 +157,119 @@ TEST_CASE("WavetableVoice: phase warp adds harmonics to a sine table") {
   const double clean_h2 = harmonic2_mag(0.0);
   const double warped_h2 = harmonic2_mag(0.8);
   CHECK(warped_h2 > clean_h2 * 5.0);
+}
+
+TEST_CASE("WavetableVoice: hard sync adds harmonics to a sine table") {
+  // warp と同様に低めの周波数 (整数サイクルが FFT bin に乗る) で sync の倍音生成を測る。
+  constexpr std::size_t kN = 8192;
+  constexpr std::size_t kCycles = 4;
+  constexpr double kFreq = static_cast<double>(kCycles) * 48000.0 / static_cast<double>(kN);
+
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  auto harmonic2_mag = [&](double sync) {
+    moire::WavetableVoice v;
+    v.setSampleRate(48000.0);
+    v.setFrequency(kFreq);
+    v.setSyncAmount(sync);
+    std::vector<float> re(kN), im(kN, 0.0f);
+    for (std::size_t i = 0; i < kN; ++i) re[i] = v.processSample(store);
+    moire::fft(re, im, false);
+    const std::size_t bin = kCycles * 2;  // 2 倍音
+    return std::sqrt(static_cast<double>(re[bin]) * re[bin] +
+                     static_cast<double>(im[bin]) * im[bin]);
+  };
+
+  const double clean_h2 = harmonic2_mag(0.0);
+  const double synced_h2 = harmonic2_mag(0.3);
+  CHECK(synced_h2 > clean_h2 * 5.0);
+}
+
+TEST_CASE("WavetableVoice: hard sync preserves the fundamental period") {
+  // sync は基本周期を変えず、倍音は基本周波数の整数倍にのみ現れる。
+  // 整数サイクルなら非整数倍 bin (基音 bin の隣) にはエネルギーが乗らないはず。
+  constexpr std::size_t kN = 8192;
+  constexpr std::size_t kCycles = 8;
+  constexpr double kFreq = static_cast<double>(kCycles) * 48000.0 / static_cast<double>(kN);
+
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  moire::WavetableVoice v;
+  v.setSampleRate(48000.0);
+  v.setFrequency(kFreq);
+  v.setSyncAmount(0.5);
+  std::vector<float> re(kN), im(kN, 0.0f);
+  for (std::size_t i = 0; i < kN; ++i) re[i] = v.processSample(store);
+  moire::fft(re, im, false);
+
+  auto mag = [&](std::size_t bin) {
+    return std::sqrt(static_cast<double>(re[bin]) * re[bin] +
+                     static_cast<double>(im[bin]) * im[bin]);
+  };
+  const double fundamental = mag(kCycles);
+  const double nonHarmonic = mag(kCycles + 1);  // 基音と 2 倍音の間 (非整数倍)
+  CHECK(nonHarmonic < fundamental * 0.01);
+}
+
+TEST_CASE("WavetableVoice: sync 0 matches the unsynced output (bypass)") {
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  moire::WavetableVoice synced;
+  synced.setSampleRate(48000.0);
+  synced.setFrequency(440.0);
+  synced.setSyncAmount(0.0);
+
+  moire::WavetableVoice base;
+  base.setSampleRate(48000.0);
+  base.setFrequency(440.0);
+
+  for (int i = 0; i < 512; ++i) {
+    CHECK(synced.processSample(store) == doctest::Approx(base.processSample(store)).epsilon(1e-9));
+  }
+}
+
+TEST_CASE("WavetableVoice: explicit warp+sync args match the atomic versions") {
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  moire::WavetableVoice atomicV;
+  atomicV.setSampleRate(48000.0);
+  atomicV.setFrequency(220.0);
+  atomicV.setPhaseWarp(0.5);
+  atomicV.setSyncAmount(0.4);
+
+  moire::WavetableVoice explicitV;
+  explicitV.setSampleRate(48000.0);
+  explicitV.setFrequency(220.0);
+
+  for (int i = 0; i < 512; ++i) {
+    const float a = atomicV.processSample(store, 1.0, 0.0);
+    const float b = explicitV.processSample(store, 1.0, 0.0, 0.5, 0.4);
+    CHECK(a == doctest::Approx(b).epsilon(1e-9));
+  }
+}
+
+TEST_CASE("WavetableVoice: output stays finite across all sync values") {
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  for (double sync : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+    moire::WavetableVoice v;
+    v.setSampleRate(48000.0);
+    v.setFrequency(440.0);
+    v.setSyncAmount(sync);
+    for (int i = 0; i < 2048; ++i) {
+      CHECK(std::isfinite(v.processSample(store)));
+    }
+  }
 }
 
 TEST_CASE("WavetableVoice: default outputs zero with empty store") {

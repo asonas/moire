@@ -18,6 +18,18 @@ double phase_distort(double phase, double amount) noexcept {
                    : 0.5 + 0.5 * (phase - k) / (1.0 - k);
 }
 
+double sync_ratio(double amount) noexcept {
+  constexpr double kSyncMax = 8.0;
+  if (amount <= 0.0) return 1.0;
+  return 1.0 + amount * (kSyncMax - 1.0);
+}
+
+double phase_sync(double phase, double amount) noexcept {
+  if (amount <= 0.0) return phase;
+  const double r = phase * sync_ratio(amount);
+  return r - std::floor(r);
+}
+
 void WavetableVoice::setSampleRate(double sr) noexcept {
   sample_rate_ = sr > 0.0 ? sr : 48000.0;
 }
@@ -39,6 +51,14 @@ double WavetableVoice::phaseWarp() const noexcept {
   return phase_warp_.load(std::memory_order_relaxed);
 }
 
+void WavetableVoice::setSyncAmount(double sync) noexcept {
+  sync_amount_.store(std::clamp(sync, 0.0, 1.0), std::memory_order_relaxed);
+}
+
+double WavetableVoice::syncAmount() const noexcept {
+  return sync_amount_.load(std::memory_order_relaxed);
+}
+
 void WavetableVoice::resetPhase() noexcept {
   phase_ = 0.0;
 }
@@ -51,20 +71,34 @@ float WavetableVoice::processSample(const WavetableStore& store,
                                     double pitch_factor,
                                     double frame_position_offset) noexcept {
   return processSample(store, pitch_factor, frame_position_offset,
-                       phase_warp_.load(std::memory_order_relaxed));
+                       phase_warp_.load(std::memory_order_relaxed),
+                       sync_amount_.load(std::memory_order_relaxed));
 }
 
 float WavetableVoice::processSample(const WavetableStore& store,
                                     double pitch_factor,
                                     double frame_position_offset,
                                     double warp) noexcept {
+  return processSample(store, pitch_factor, frame_position_offset, warp,
+                       sync_amount_.load(std::memory_order_relaxed));
+}
+
+float WavetableVoice::processSample(const WavetableStore& store,
+                                    double pitch_factor,
+                                    double frame_position_offset,
+                                    double warp,
+                                    double sync) noexcept {
   const std::size_t i = store.activeIndex();
   const TableSnapshot& snap = store.snapshot(i);
   if (snap.num_frames == 0) return 0.0f;
 
+  const double sync_amt = std::clamp(sync, 0.0, 1.0);
+  const double ratio = sync_ratio(sync_amt);
+
   const double effective_phase_inc =
       phase_increment_.load(std::memory_order_relaxed) * pitch_factor;
-  const double phi_abs = std::abs(effective_phase_inc);
+  // sync で読み出しレートが ratio 倍になるため、エイリアス低減のため mip 選択もスケールする。
+  const double phi_abs = std::abs(effective_phase_inc) * ratio;
   double level_f = 0.0;
   if (phi_abs > 0.0) {
     level_f = std::log2(static_cast<double>(kFrameSize) * phi_abs);
@@ -83,7 +117,8 @@ float WavetableVoice::processSample(const WavetableStore& store,
   const float fblend = static_cast<float>(effective_frame - static_cast<double>(f0));
 
   const double clamped_warp = std::clamp(warp, -1.0, 1.0);
-  const double read_phase = phase_distort(phase_, clamped_warp);
+  // sync で位相をラップしてから bend を掛ける。sync=0 / warp=0 はそれぞれ恒等。
+  const double read_phase = phase_distort(phase_sync(phase_, sync_amt), clamped_warp);
   const double idx_f = read_phase * static_cast<double>(kFrameSize);
   const std::size_t i0 = static_cast<std::size_t>(idx_f) % kFrameSize;
   const std::size_t i1 = (i0 + 1) % kFrameSize;

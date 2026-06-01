@@ -13,6 +13,14 @@ namespace moire {
 // amount は bipolar [-1, 1]、0 で恒等 (k=0.5)。基本周期 (周波数) は変えない。
 double phase_distort(double phase, double amount) noexcept;
 
+// ハードシンク (Serum kSync 相当)。amount unipolar [0,1] を読み出しレート倍率に写す。
+// amount<=0 で 1 (恒等)、amount=1 で最大倍率。
+double sync_ratio(double amount) noexcept;
+
+// ハードシンク。読み出し位相を frac(phase * sync_ratio(amount)) に写す。
+// 基本周期ごとに波形を複数回読み直し倍音を足す。基本周波数は不変。
+double phase_sync(double phase, double amount) noexcept;
+
 class WavetableVoice {
 public:
   WavetableVoice() = default;
@@ -21,9 +29,11 @@ public:
   void setFrequency(double hz) noexcept;
   void setFramePosition(double position) noexcept;
   void setPhaseWarp(double warp) noexcept;  // clamp [-1, 1]。0 = 歪みなし。
+  void setSyncAmount(double sync) noexcept;  // clamp [0, 1]。0 = シンクなし。
   void resetPhase() noexcept;
 
   double phaseWarp() const noexcept;  // Observation (test 用)
+  double syncAmount() const noexcept;  // Observation (test 用)
 
   // RT thread から呼ぶ。store の active snapshot を tri-linear で参照する。
   float processSample(const WavetableStore& store) noexcept;
@@ -35,11 +45,18 @@ public:
                       double pitch_factor,
                       double frame_position_offset) noexcept;
 
-  // RT thread。warp を明示的に渡す版。LFO / mod matrix 変調用。
+  // RT thread。warp を明示的に渡す版。LFO / mod matrix 変調用。sync は内部 atomic を使う。
   float processSample(const WavetableStore& store,
                       double pitch_factor,
                       double frame_position_offset,
                       double warp) noexcept;
+
+  // RT thread。warp と sync を明示的に渡す版。LFO / mod matrix 変調用。
+  float processSample(const WavetableStore& store,
+                      double pitch_factor,
+                      double frame_position_offset,
+                      double warp,
+                      double sync) noexcept;
 
 private:
   double sample_rate_ = 48000.0;
@@ -47,6 +64,7 @@ private:
   std::atomic<double> phase_increment_{0.0};
   std::atomic<double> frame_position_{0.0};
   std::atomic<double> phase_warp_{0.0};
+  std::atomic<double> sync_amount_{0.0};
 };
 
 }  // namespace moire
