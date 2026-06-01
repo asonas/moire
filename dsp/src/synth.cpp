@@ -26,7 +26,7 @@ inline void apply_mod_destination(int dest, double mod, double num_frames_d, dou
                                   double& cutoff_octaves_mod, double& vol_mod,
                                   double& frame_pos_offset, float& pan_shift,
                                   double& drive_mod, double& warp_mod,
-                                  double& sync_mod) noexcept {
+                                  double& sync_mod, double& fm_mod) noexcept {
   switch (dest) {
     case 1: pitch_semitones_mod += mod * pitch_range; break;
     case 2: cutoff_octaves_mod += mod * oct_range; break;
@@ -36,6 +36,7 @@ inline void apply_mod_destination(int dest, double mod, double num_frames_d, dou
     case 6: drive_mod += mod; break;
     case 7: warp_mod += mod; break;
     case 8: sync_mod += mod; break;
+    case 9: fm_mod += mod; break;
     default: break;
   }
 }
@@ -127,6 +128,10 @@ void Synth::setOsc2Sync(double sync) noexcept {
   const double clamped = std::clamp(sync, 0.0, 1.0);
   osc2_sync_.store(clamped, std::memory_order_relaxed);
   for (auto& slot : voices_) slot.voice2.setSyncAmount(sync);
+}
+
+void Synth::setFmAmount(double amount) noexcept {
+  fm_amount_.store(std::clamp(amount, 0.0, 1.0), std::memory_order_relaxed);
 }
 
 double Synth::osc1Detune() const noexcept { return osc1_detune_semitones_.load(std::memory_order_relaxed); }
@@ -459,6 +464,7 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
   const double base_osc2_warp = osc2_warp_.load(std::memory_order_relaxed);
   const double base_osc1_sync = osc1_sync_.load(std::memory_order_relaxed);
   const double base_osc2_sync = osc2_sync_.load(std::memory_order_relaxed);
+  const double base_fm = fm_amount_.load(std::memory_order_relaxed);
   const double filter_env_depth_val = filter_env_depth_.load(std::memory_order_relaxed);
   const double lfo_depth = lfo_depth_.load(std::memory_order_relaxed);
   const LfoDestination lfo_dest = lfo_destination_.load(std::memory_order_relaxed);
@@ -510,10 +516,11 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     double drive_mod = 0.0;
     double warp_mod = 0.0;
     double sync_mod = 0.0;
+    double fm_mod = 0.0;
 
     apply_mod_destination(static_cast<int>(lfo_dest), lfo_mod, num_frames_d, kPitchSemitoneRange,
                           kOctaveRange, pitch_semitones_mod, cutoff_octaves_mod, vol_mod,
-                          frame_pos_offset, pan_shift, drive_mod, warp_mod, sync_mod);
+                          frame_pos_offset, pan_shift, drive_mod, warp_mod, sync_mod, fm_mod);
 
     // mod スロット: source=Lfo の寄与 (lfo_value * amount) を各宛先へ加算する。
     for (std::size_t s = 0; s < kModSlots; ++s) {
@@ -521,13 +528,14 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
       const double sv = static_cast<double>(lfo_value) * mod_amt[s];
       apply_mod_destination(mod_dst[s], sv, num_frames_d, kPitchSemitoneRange, kOctaveRange,
                             pitch_semitones_mod, cutoff_octaves_mod, vol_mod, frame_pos_offset,
-                            pan_shift, drive_mod, warp_mod, sync_mod);
+                            pan_shift, drive_mod, warp_mod, sync_mod, fm_mod);
     }
 
     const double modulated_drive = std::clamp(base_drive + drive_mod, 0.0, 1.0);
     // OscWarp / OscSync mod は osc1 (PD/sync リード) に適用。osc2 は base のみ。
     const double modulated_osc1_warp = std::clamp(base_osc1_warp + warp_mod, -1.0, 1.0);
     const double modulated_osc1_sync = std::clamp(base_osc1_sync + sync_mod, 0.0, 1.0);
+    const double modulated_fm = std::clamp(base_fm + fm_mod, 0.0, 1.0);
 
     const double lfo_pitch_factor = std::pow(2.0, pitch_semitones_mod / 12.0);
     const float vol_factor = static_cast<float>(1.0 + vol_mod * 0.5);
@@ -545,15 +553,22 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
       const float env_level = slot.envelope.tick();
       const float filter_env_level = slot.filter_env.tick();
 
+      // FM (kFM_OSC2): osc2 を先に計算して osc1 の位相変調ソースにする。
+      // osc2 が無効でも fm>0 なら FM モジュレータとして計算する。
+      const bool need_osc2 = osc2_enabled || modulated_fm > 0.0;
+      float sample2 = 0.0f;
+      if (need_osc2) {
+        sample2 = slot.voice2.processSample(store_, osc2_pitch_factor, frame_pos_offset,
+                                            base_osc2_warp, base_osc2_sync);
+      }
+      const double fm_phase_mod = static_cast<double>(sample2) * modulated_fm;
+
       const float sample1 =
           slot.voice.processSample(store_, osc1_pitch_factor, frame_pos_offset,
-                                   modulated_osc1_warp, modulated_osc1_sync);
+                                   modulated_osc1_warp, modulated_osc1_sync, fm_phase_mod);
       osc1_sum += sample1 * static_cast<float>(osc1_level) * slot.cluster_gain;
       float mixed = sample1 * static_cast<float>(osc1_level);
       if (osc2_enabled) {
-        const float sample2 =
-            slot.voice2.processSample(store_, osc2_pitch_factor, frame_pos_offset,
-                                     base_osc2_warp, base_osc2_sync);
         osc2_sum += sample2 * static_cast<float>(osc2_level) * slot.cluster_gain;
         mixed += sample2 * static_cast<float>(osc2_level);
       }

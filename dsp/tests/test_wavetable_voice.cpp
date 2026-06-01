@@ -256,6 +256,62 @@ TEST_CASE("WavetableVoice: explicit warp+sync args match the atomic versions") {
   }
 }
 
+TEST_CASE("WavetableVoice: phase_mod 0 matches the 5-arg version") {
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  moire::WavetableVoice a;
+  a.setSampleRate(48000.0);
+  a.setFrequency(220.0);
+
+  moire::WavetableVoice b;
+  b.setSampleRate(48000.0);
+  b.setFrequency(220.0);
+
+  for (int i = 0; i < 512; ++i) {
+    const float x = a.processSample(store, 1.0, 0.0, 0.0, 0.0);
+    const float y = b.processSample(store, 1.0, 0.0, 0.0, 0.0, 0.0);  // phase_mod=0
+    CHECK(x == doctest::Approx(y).epsilon(1e-9));
+  }
+}
+
+TEST_CASE("WavetableVoice: constant phase_mod shifts the read position") {
+  // 低めの周波数 (mip level 0) で 1 サンプル目の読み出し位置を確認する。
+  // phase=0 のとき phase_mod=0.25 を加えると sin(2*pi*0.25)=1 付近を読む。
+  constexpr double kFreq = 4.0 * 48000.0 / 8192.0;  // ≈ 23.4Hz → level 0
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  moire::WavetableVoice noMod;
+  noMod.setSampleRate(48000.0);
+  noMod.setFrequency(kFreq);
+
+  moire::WavetableVoice modded;
+  modded.setSampleRate(48000.0);
+  modded.setFrequency(kFreq);
+
+  const float first_no = noMod.processSample(store, 1.0, 0.0, 0.0, 0.0, 0.0);
+  const float first_mod = modded.processSample(store, 1.0, 0.0, 0.0, 0.0, 0.25);
+  CHECK(first_no == doctest::Approx(0.0).epsilon(0.02));  // sin(0)
+  CHECK(first_mod > 0.9);                                 // sin(pi/2) ≈ 1
+}
+
+TEST_CASE("WavetableVoice: output stays finite across all phase_mod values") {
+  moire::WavetableStore store;
+  auto sine = moire::generate_sine_table(moire::kFrameSize);
+  store.loadWavetable(sine, 1);
+
+  moire::WavetableVoice v;
+  v.setSampleRate(48000.0);
+  v.setFrequency(440.0);
+  for (int i = 0; i < 2048; ++i) {
+    const double pm = (i % 7) * 0.5 - 1.5;  // -1.5..1.5 の範囲を巡回
+    CHECK(std::isfinite(v.processSample(store, 1.0, 0.0, 0.0, 0.0, pm)));
+  }
+}
+
 TEST_CASE("WavetableVoice: output stays finite across all sync values") {
   moire::WavetableStore store;
   auto sine = moire::generate_sine_table(moire::kFrameSize);

@@ -72,7 +72,8 @@ class Synth {
     Pan = 5,
     FilterDrive = 6,
     OscWarp = 7,
-    OscSync = 8
+    OscSync = 8,
+    FmAmount = 9
   };
 
   // LFO (main thread)
@@ -119,6 +120,9 @@ class Synth {
   // ハードシンク (kSync)。[0, 1]、0 = シンクなし。
   void setOsc1Sync(double sync) noexcept;
   void setOsc2Sync(double sync) noexcept;
+
+  // オシレータ間 FM (kFM_OSC2)。osc2 → osc1 の位相変調量 [0, 1]。0 = FM なし。
+  void setFmAmount(double amount) noexcept;
 
   // Observation (test 用)
   double osc1Detune() const noexcept;
@@ -186,6 +190,7 @@ class Synth {
   std::atomic<double> osc2_warp_{0.0};
   std::atomic<double> osc1_sync_{0.0};
   std::atomic<double> osc2_sync_{0.0};
+  std::atomic<double> fm_amount_{0.0};
 
   WavetableStore store_;
   double sample_rate_ = 48000.0;

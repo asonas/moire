@@ -88,6 +88,15 @@ float WavetableVoice::processSample(const WavetableStore& store,
                                     double frame_position_offset,
                                     double warp,
                                     double sync) noexcept {
+  return processSample(store, pitch_factor, frame_position_offset, warp, sync, 0.0);
+}
+
+float WavetableVoice::processSample(const WavetableStore& store,
+                                    double pitch_factor,
+                                    double frame_position_offset,
+                                    double warp,
+                                    double sync,
+                                    double phase_mod) noexcept {
   const std::size_t i = store.activeIndex();
   const TableSnapshot& snap = store.snapshot(i);
   if (snap.num_frames == 0) return 0.0f;
@@ -117,8 +126,11 @@ float WavetableVoice::processSample(const WavetableStore& store,
   const float fblend = static_cast<float>(effective_frame - static_cast<double>(f0));
 
   const double clamped_warp = std::clamp(warp, -1.0, 1.0);
+  // FM: 位相変調オフセットを加えて [0,1) にラップする。phase_mod=0 は恒等。
+  double pm_phase = phase_ + phase_mod;
+  pm_phase -= std::floor(pm_phase);
   // sync で位相をラップしてから bend を掛ける。sync=0 / warp=0 はそれぞれ恒等。
-  const double read_phase = phase_distort(phase_sync(phase_, sync_amt), clamped_warp);
+  const double read_phase = phase_distort(phase_sync(pm_phase, sync_amt), clamped_warp);
   const double idx_f = read_phase * static_cast<double>(kFrameSize);
   const std::size_t i0 = static_cast<std::size_t>(idx_f) % kFrameSize;
   const std::size_t i1 = (i0 + 1) % kFrameSize;

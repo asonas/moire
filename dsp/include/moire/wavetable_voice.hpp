@@ -58,6 +58,15 @@ public:
                       double warp,
                       double sync) noexcept;
 
+  // RT thread。phase_mod は読み出し位相に加える位相変調オフセット (FM 入力)。
+  // 別オシレータの出力を毎サンプル渡して osc 間 FM (kFM_OSC2) を作る。0 = 変調なし。
+  float processSample(const WavetableStore& store,
+                      double pitch_factor,
+                      double frame_position_offset,
+                      double warp,
+                      double sync,
+                      double phase_mod) noexcept;
+
 private:
   double sample_rate_ = 48000.0;
   double phase_ = 0.0;

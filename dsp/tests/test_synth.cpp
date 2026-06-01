@@ -189,6 +189,72 @@ TEST_CASE("Synth: mod slot Lfo->OscSync modulates the output") {
   CHECK(differs);
 }
 
+TEST_CASE("Synth: FM amount changes the output (osc2 modulates osc1)") {
+  auto render = [](double fm) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setOsc2Detune(12.0);  // osc2 を 1 オクターブ上に (FM モジュレータ)
+    synth.setFmAmount(fm);
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto clean = render(0.0);
+  const auto fmmed = render(0.6);
+  bool differs = false;
+  for (std::size_t i = 0; i < clean.size(); ++i) {
+    if (std::abs(clean[i] - fmmed[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
+TEST_CASE("Synth: FM 0 leaves the output unchanged (bypass)") {
+  auto render = [](bool setFm) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setOsc2Detune(12.0);
+    if (setFm) synth.setFmAmount(0.0);
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto baseline = render(false);
+  const auto withFmZero = render(true);
+  for (std::size_t i = 0; i < baseline.size(); ++i) {
+    CHECK(baseline[i] == doctest::Approx(withFmZero[i]).epsilon(1e-6));
+  }
+}
+
+TEST_CASE("Synth: mod slot Lfo->FmAmount modulates the output") {
+  auto render = [](bool routeFm) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setOsc2Detune(12.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoPolarity(1);  // unipolar → fm が [0, amount] で揺れる
+    if (routeFm) synth.setModSlot(0, 1, 9, 1.0);  // Lfo -> FmAmount
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto noFm = render(false);
+  const auto fmMod = render(true);
+  bool differs = false;
+  for (std::size_t i = 0; i < noFm.size(); ++i) {
+    if (std::abs(noFm[i] - fmMod[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: unipolar polarity changes cutoff-modulated output vs bipolar") {
   auto render = [](int polarity) {
     moire::Synth synth;
