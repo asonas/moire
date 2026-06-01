@@ -107,6 +107,15 @@ struct SynthPanel: View {
     @Binding var osc1Sync: Double
     @Binding var osc2Sync: Double
     @Binding var fmAmount: Double
+    @Binding var osc3Enabled: Bool
+    @Binding var osc3Detune: Double
+    @Binding var osc3Level: Double
+    @Binding var osc3FramePosition: Double
+    @Binding var osc3Warp: Double
+    @Binding var osc3Sync: Double
+    @Binding var noiseLevel: Double
+    @Binding var subLevel: Double
+    @Binding var subWaveform: Int
     let frameMax: Double
     @Binding var attack: Double
     @Binding var decay: Double
@@ -198,6 +207,15 @@ struct SynthPanel: View {
                 osc1Sync: $osc1Sync,
                 osc2Sync: $osc2Sync,
                 fmAmount: $fmAmount,
+                osc3Enabled: $osc3Enabled,
+                osc3Detune: $osc3Detune,
+                osc3Level: $osc3Level,
+                osc3FramePosition: $osc3FramePosition,
+                osc3Warp: $osc3Warp,
+                osc3Sync: $osc3Sync,
+                noiseLevel: $noiseLevel,
+                subLevel: $subLevel,
+                subWaveform: $subWaveform,
                 frameMax: frameMax,
                 onWavetableChange: onWavetableChange
             )
@@ -300,6 +318,15 @@ struct SynthPanel: View {
                     osc1Sync: $osc1Sync,
                     osc2Sync: $osc2Sync,
                     fmAmount: $fmAmount,
+                    osc3Enabled: $osc3Enabled,
+                    osc3Detune: $osc3Detune,
+                    osc3Level: $osc3Level,
+                    osc3FramePosition: $osc3FramePosition,
+                    osc3Warp: $osc3Warp,
+                    osc3Sync: $osc3Sync,
+                    noiseLevel: $noiseLevel,
+                    subLevel: $subLevel,
+                    subWaveform: $subWaveform,
                     frameMax: frameMax,
                     onWavetableChange: onWavetableChange
                 )

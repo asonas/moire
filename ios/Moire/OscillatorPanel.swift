@@ -16,57 +16,47 @@ struct OscillatorPanel: View {
     @Binding var osc1Sync: Double
     @Binding var osc2Sync: Double
     @Binding var fmAmount: Double
+    @Binding var osc3Enabled: Bool
+    @Binding var osc3Detune: Double
+    @Binding var osc3Level: Double
+    @Binding var osc3FramePosition: Double
+    @Binding var osc3Warp: Double
+    @Binding var osc3Sync: Double
+    @Binding var noiseLevel: Double
+    @Binding var subLevel: Double
+    @Binding var subWaveform: Int
     let frameMax: Double
     let onWavetableChange: (String) -> Void
 
+    @ViewBuilder
+    private var oscillatorStack: some View {
+        wavetablePicker
+        osc1Row
+        Divider()
+        osc2Row
+        Divider()
+        osc3Row
+        Divider()
+        noiseSubFmRow
+    }
+
     var body: some View {
+        panelWithOsc12Changes
+            .onChange(of: fmAmount) { _, v in engine.setFmAmount(v) }
+            .onChange(of: osc3Enabled) { _, v in engine.setOsc3Enabled(v) }
+            .onChange(of: osc3Detune) { _, v in engine.setOsc3Detune(v) }
+            .onChange(of: osc3Level) { _, v in engine.setOsc3Level(v) }
+            .onChange(of: osc3FramePosition) { _, v in engine.setOsc3FramePosition(v) }
+            .onChange(of: osc3Warp) { _, v in engine.setOsc3Warp(v) }
+            .onChange(of: osc3Sync) { _, v in engine.setOsc3Sync(v) }
+            .onChange(of: noiseLevel) { _, v in engine.setNoiseLevel(v) }
+            .onChange(of: subLevel) { _, v in engine.setSubLevel(v) }
+            .onChange(of: subWaveform) { _, v in engine.setSubWaveform(v) }
+    }
+
+    private var panelWithOsc12Changes: some View {
         ModulePanel(title: "Oscillators", subtitle: "Wavetable") {
-            Picker("Wavetable", selection: $selectedWavetable) {
-                ForEach(wavetablePresets, id: \.self) { name in
-                    Text(name).tag(name)
-                }
-            }
-            .pickerStyle(.menu)
-            .onChange(of: selectedWavetable) { _, newValue in
-                onWavetableChange(newValue)
-            }
-
-            oscillatorRow(
-                title: "Osc 1",
-                enabled: .constant(true),
-                detune: $osc1Detune,
-                level: $osc1Level,
-                frame: $osc1FramePosition,
-                warp: $osc1Warp,
-                sync: $osc1Sync,
-                isToggleVisible: false
-            )
-
-            Divider()
-
-            oscillatorRow(
-                title: "Osc 2",
-                enabled: $osc2Enabled,
-                detune: $osc2Detune,
-                level: $osc2Level,
-                frame: $osc2FramePosition,
-                warp: $osc2Warp,
-                sync: $osc2Sync,
-                isToggleVisible: true
-            )
-            .opacity(osc2Enabled ? 1.0 : 0.55)
-
-            Divider()
-
-            HStack {
-                Text("FM 2→1")
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
-                Spacer()
-                KnobControl(title: "FM", value: $fmAmount, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
-                    String(format: "%.0f%%", $0 * 100.0)
-                }
-            }
+            oscillatorStack
         }
         .onChange(of: osc1Detune) { _, v in engine.setOsc1Detune(v) }
         .onChange(of: osc2Detune) { _, v in engine.setOsc2Detune(v) }
@@ -79,7 +69,83 @@ struct OscillatorPanel: View {
         .onChange(of: osc2Warp) { _, v in engine.setOsc2Warp(v) }
         .onChange(of: osc1Sync) { _, v in engine.setOsc1Sync(v) }
         .onChange(of: osc2Sync) { _, v in engine.setOsc2Sync(v) }
-        .onChange(of: fmAmount) { _, v in engine.setFmAmount(v) }
+    }
+
+    private var wavetablePicker: some View {
+        Picker("Wavetable", selection: $selectedWavetable) {
+            ForEach(wavetablePresets, id: \.self) { name in
+                Text(name).tag(name)
+            }
+        }
+        .pickerStyle(.menu)
+        .onChange(of: selectedWavetable) { _, newValue in
+            onWavetableChange(newValue)
+        }
+    }
+
+    private var osc1Row: some View {
+        oscillatorRow(
+            title: "Osc 1",
+            enabled: .constant(true),
+            detune: $osc1Detune,
+            level: $osc1Level,
+            frame: $osc1FramePosition,
+            warp: $osc1Warp,
+            sync: $osc1Sync,
+            isToggleVisible: false
+        )
+    }
+
+    private var osc2Row: some View {
+        oscillatorRow(
+            title: "Osc 2",
+            enabled: $osc2Enabled,
+            detune: $osc2Detune,
+            level: $osc2Level,
+            frame: $osc2FramePosition,
+            warp: $osc2Warp,
+            sync: $osc2Sync,
+            isToggleVisible: true
+        )
+        .opacity(osc2Enabled ? 1.0 : 0.55)
+    }
+
+    private var osc3Row: some View {
+        oscillatorRow(
+            title: "Osc 3",
+            enabled: $osc3Enabled,
+            detune: $osc3Detune,
+            level: $osc3Level,
+            frame: $osc3FramePosition,
+            warp: $osc3Warp,
+            sync: $osc3Sync,
+            isToggleVisible: true
+        )
+        .opacity(osc3Enabled ? 1.0 : 0.55)
+    }
+
+    private var noiseSubFmRow: some View {
+        HStack(spacing: 8) {
+            KnobControl(title: "Noise", value: $noiseLevel, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+                String(format: "%.0f%%", $0 * 100.0)
+            }
+            KnobControl(title: "Sub", value: $subLevel, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+                String(format: "%.0f%%", $0 * 100.0)
+            }
+            VStack(spacing: 4) {
+                Text("Sub Wave").font(.caption2).foregroundStyle(.secondary)
+                Picker("Sub Wave", selection: $subWaveform) {
+                    Text("Sine").tag(0)
+                    Text("Sqr").tag(1)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .controlSize(.small)
+            }
+            KnobControl(title: "FM 2→1", value: $fmAmount, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+                String(format: "%.0f%%", $0 * 100.0)
+            }
+        }
     }
 
     private func oscillatorRow(

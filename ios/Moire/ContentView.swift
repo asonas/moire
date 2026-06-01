@@ -18,6 +18,15 @@ struct ContentView: View {
     @State private var osc1Sync: Double = 0.0
     @State private var osc2Sync: Double = 0.0
     @State private var fmAmount: Double = 0.0
+    @State private var osc3Enabled: Bool = false
+    @State private var osc3Detune: Double = 0.0
+    @State private var osc3Level: Double = 0.0
+    @State private var osc3FramePosition: Double = 0.0
+    @State private var osc3Warp: Double = 0.0
+    @State private var osc3Sync: Double = 0.0
+    @State private var noiseLevel: Double = 0.0
+    @State private var subLevel: Double = 0.0
+    @State private var subWaveform: Int = 0
     @State private var frameMax: Double = 0.0
     @State private var attack: Double = 0.005
     @State private var decay: Double = 0.1
@@ -113,6 +122,15 @@ struct ContentView: View {
                     osc1Sync: $osc1Sync,
                     osc2Sync: $osc2Sync,
                     fmAmount: $fmAmount,
+                    osc3Enabled: $osc3Enabled,
+                    osc3Detune: $osc3Detune,
+                    osc3Level: $osc3Level,
+                    osc3FramePosition: $osc3FramePosition,
+                    osc3Warp: $osc3Warp,
+                    osc3Sync: $osc3Sync,
+                    noiseLevel: $noiseLevel,
+                    subLevel: $subLevel,
+                    subWaveform: $subWaveform,
                     frameMax: frameMax,
                     attack: $attack,
                     decay: $decay,
