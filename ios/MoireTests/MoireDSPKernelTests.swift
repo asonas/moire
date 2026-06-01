@@ -40,6 +40,44 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertGreaterThan(energy, 0.0)
     }
 
+    func testOsc1WarpChangesOutput() {
+        func render(_ warp: Double) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setOsc1Warp(warp)
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let clean = render(0.0)
+        let warped = render(0.8)
+        var differs = false
+        for i in 0..<min(clean.count, warped.count) where abs(clean[i] - warped[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
+    func testModMatrixOscWarpDestinationChangesOutput() {
+        func render(_ routeWarp: Bool) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setLfoRate(5.0)
+            kernel.setLfoPolarity(1)  // unipolar
+            if routeWarp { kernel.setModSlot(0, source: 1, destination: 7, amount: 1.0) }  // Lfo -> OscWarp
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let noWarp = render(false)
+        let warpMod = render(true)
+        var differs = false
+        for i in 0..<min(noWarp.count, warpMod.count) where abs(noWarp[i] - warpMod[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
     func testDistortionChangesOutput() {
         func render(_ distort: Bool) -> [Float] {
             let kernel = MoireDSPKernel(sampleRate: 48000)

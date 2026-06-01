@@ -44,6 +44,9 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 - (void)setOsc1Level:(double)level NS_SWIFT_NAME(setOsc1Level(_:));
 - (void)setOsc2Level:(double)level NS_SWIFT_NAME(setOsc2Level(_:));
 - (void)setOsc2Enabled:(BOOL)enabled NS_SWIFT_NAME(setOsc2Enabled(_:));
+// 位相歪み (Phase Distortion) [-1, 1]。0 = 歪みなし。
+- (void)setOsc1Warp:(double)warp NS_SWIFT_NAME(setOsc1Warp(_:));
+- (void)setOsc2Warp:(double)warp NS_SWIFT_NAME(setOsc2Warp(_:));
 
 /// 現在ロード済みのフレーム数。init 直後は 1 (内蔵サイン波)。
 @property (nonatomic, readonly) NSUInteger numFrames;

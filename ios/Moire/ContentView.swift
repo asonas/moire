@@ -13,6 +13,8 @@ struct ContentView: View {
     @State private var osc1Level: Double = 1.0
     @State private var osc2Level: Double = 0.0
     @State private var osc2Enabled: Bool = false
+    @State private var osc1Warp: Double = 0.0
+    @State private var osc2Warp: Double = 0.0
     @State private var frameMax: Double = 0.0
     @State private var attack: Double = 0.005
     @State private var decay: Double = 0.1
@@ -92,6 +94,8 @@ struct ContentView: View {
                     osc1Level: $osc1Level,
                     osc2Level: $osc2Level,
                     osc2Enabled: $osc2Enabled,
+                    osc1Warp: $osc1Warp,
+                    osc2Warp: $osc2Warp,
                     frameMax: frameMax,
                     attack: $attack,
                     decay: $decay,
@@ -297,6 +301,9 @@ struct ContentView: View {
         engine.setOsc1Detune(-12.0)
         osc2Enabled = false
         engine.setOsc2Enabled(false)
+        // 位相歪みで倍音を足す土台。LFO でさらに揺らす (下の mod スロット 1)。
+        osc1Warp = 0.3
+        engine.setOsc1Warp(0.3)
 
         // 立ち上がりの速いサステイン系エンベロープ。
         attack = 0.002; decay = 0.08; sustain = 0.85; release = 0.12
@@ -325,6 +332,10 @@ struct ContentView: View {
         // グロウルが増減するようにする (drive は base 0.4 から最大 +0.4 まで揺れる)。
         modDest[0] = 6; modAmount[0] = 0.4  // Lfo -> FilterDrive
         engine.setModSlot(0, source: 1, destination: 6, amount: 0.4)
+
+        // さらに同じ LFO を osc1 の位相歪みにも送り、カットオフ開閉に同期して倍音が動く。
+        modDest[1] = 7; modAmount[1] = 0.4  // Lfo -> OscWarp
+        engine.setModSlot(1, source: 1, destination: 7, amount: 0.4)
 
         // グロウルのためのディストーション。
         distortionMode = 2; distortionDrive = 0.55; distortionMix = 1.0

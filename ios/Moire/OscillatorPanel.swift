@@ -11,6 +11,8 @@ struct OscillatorPanel: View {
     @Binding var osc1Level: Double
     @Binding var osc2Level: Double
     @Binding var osc2Enabled: Bool
+    @Binding var osc1Warp: Double
+    @Binding var osc2Warp: Double
     let frameMax: Double
     let onWavetableChange: (String) -> Void
 
@@ -32,6 +34,7 @@ struct OscillatorPanel: View {
                 detune: $osc1Detune,
                 level: $osc1Level,
                 frame: $osc1FramePosition,
+                warp: $osc1Warp,
                 isToggleVisible: false
             )
 
@@ -43,6 +46,7 @@ struct OscillatorPanel: View {
                 detune: $osc2Detune,
                 level: $osc2Level,
                 frame: $osc2FramePosition,
+                warp: $osc2Warp,
                 isToggleVisible: true
             )
             .opacity(osc2Enabled ? 1.0 : 0.55)
@@ -54,6 +58,8 @@ struct OscillatorPanel: View {
         .onChange(of: osc2Enabled) { _, v in engine.setOsc2Enabled(v) }
         .onChange(of: osc1FramePosition) { _, v in engine.setOsc1FramePosition(v) }
         .onChange(of: osc2FramePosition) { _, v in engine.setOsc2FramePosition(v) }
+        .onChange(of: osc1Warp) { _, v in engine.setOsc1Warp(v) }
+        .onChange(of: osc2Warp) { _, v in engine.setOsc2Warp(v) }
     }
 
     private func oscillatorRow(
@@ -62,6 +68,7 @@ struct OscillatorPanel: View {
         detune: Binding<Double>,
         level: Binding<Double>,
         frame: Binding<Double>,
+        warp: Binding<Double>,
         isToggleVisible: Bool
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -86,6 +93,10 @@ struct OscillatorPanel: View {
                     String(format: "%.1f", $0)
                 }
                 .disabled(!enabled.wrappedValue || frameMax <= 0)
+                KnobControl(title: "Warp", value: warp, range: -1.0...1.0, defaultValue: 0.0, size: 58) {
+                    String(format: "%+.0f%%", $0 * 100.0)
+                }
+                .disabled(!enabled.wrappedValue)
             }
         }
     }

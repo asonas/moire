@@ -102,6 +102,8 @@ struct SynthPanel: View {
     @Binding var osc1Level: Double
     @Binding var osc2Level: Double
     @Binding var osc2Enabled: Bool
+    @Binding var osc1Warp: Double
+    @Binding var osc2Warp: Double
     let frameMax: Double
     @Binding var attack: Double
     @Binding var decay: Double
@@ -181,6 +183,8 @@ struct SynthPanel: View {
                 osc1Level: $osc1Level,
                 osc2Level: $osc2Level,
                 osc2Enabled: $osc2Enabled,
+                osc1Warp: $osc1Warp,
+                osc2Warp: $osc2Warp,
                 frameMax: frameMax,
                 onWavetableChange: onWavetableChange
             )
@@ -273,6 +277,8 @@ struct SynthPanel: View {
                     osc1Level: $osc1Level,
                     osc2Level: $osc2Level,
                     osc2Enabled: $osc2Enabled,
+                    osc1Warp: $osc1Warp,
+                    osc2Warp: $osc2Warp,
                     frameMax: frameMax,
                     onWavetableChange: onWavetableChange
                 )

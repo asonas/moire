@@ -119,6 +119,9 @@ final class AudioEngine {
     func setOsc1Level(_ level: Double) { kernel.setOsc1Level(level) }
     func setOsc2Level(_ level: Double) { kernel.setOsc2Level(level) }
     func setOsc2Enabled(_ enabled: Bool) { kernel.setOsc2Enabled(enabled) }
+    /// 位相歪み (Phase Distortion) [-1, 1]。0 = 歪みなし。
+    func setOsc1Warp(_ warp: Double) { kernel.setOsc1Warp(warp) }
+    func setOsc2Warp(_ warp: Double) { kernel.setOsc2Warp(warp) }
 
     /// ADSR Attack 時間 (秒)。
     func setAttack(seconds: Double) {

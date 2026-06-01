@@ -88,6 +88,8 @@
 - (void)setOsc1Level:(double)level { _synth->setOsc1Level(level); }
 - (void)setOsc2Level:(double)level { _synth->setOsc2Level(level); }
 - (void)setOsc2Enabled:(BOOL)enabled { _synth->setOsc2Enabled(enabled); }
+- (void)setOsc1Warp:(double)warp { _synth->setOsc1Warp(warp); }
+- (void)setOsc2Warp:(double)warp { _synth->setOsc2Warp(warp); }
 
 - (NSUInteger)numFrames {
     return static_cast<NSUInteger>(_synth->numFrames());
