@@ -234,6 +234,13 @@ final class AudioEngine {
     /// LFO カスタムカーブのプリセット (0=Down,1=Up,2=Wobble2,3=Pulse,4=Sine-ish)。波形を Custom にする。
     func setLfoCurvePreset(_ preset: Int) { kernel.setLfoCurvePreset(Int32(preset)) }
 
+    // 第二 LFO (mod マトリクスの source=5)。tempo BPM は LFO1 と共有。
+    func setLfo2Rate(_ hz: Double) { kernel.setLfo2Rate(hz) }
+    func setLfo2Waveform(_ wf: Int) { kernel.setLfo2Waveform(Int32(wf)) }
+    func setLfo2CurvePreset(_ preset: Int) { kernel.setLfo2CurvePreset(Int32(preset)) }
+    func setLfo2SyncEnabled(_ enabled: Bool) { kernel.setLfo2SyncEnabled(enabled) }
+    func setLfo2SyncDivision(_ division: Int) { kernel.setLfo2SyncDivision(Int32(division)) }
+
     /// Mod スロット (index [0,4))。source: 0=None,1=Lfo,2=Velocity。dest: 0=None,1=Pitch,2=Cutoff,3=Volume,4=Frame,5=Pan,6=Drive,7=Warp,8=Sync,9=FM。amount [-1,1]。
     func setModSlot(_ index: Int, source: Int, destination: Int, amount: Double) {
         kernel.setModSlot(Int32(index), source: Int32(source), destination: Int32(destination), amount: amount)

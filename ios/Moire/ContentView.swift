@@ -43,10 +43,15 @@ struct ContentView: View {
     @State private var lfoSyncDivision: Int = 2  // 1/4
     @State private var lfoPolarity: Int = 0  // bipolar
     @State private var lfoCurvePreset: Int = 2  // Wobble2
-    @State private var modSource: [Int] = [1, 1, 1, 1]    // 0=None,1=LFO,2=Velocity
-    @State private var modDest: [Int] = [0, 0, 0, 0]      // 0=None,1=Pitch,2=Cutoff,3=Volume,4=Frame,5=Pan...
-    @State private var modAmount: [Double] = [0, 0, 0, 0]  // [-1,1]
-    @State private var modPolarity: [Int] = [-1, -1, -1, -1]  // -1=継承,0=bipolar,1=unipolar
+    @State private var lfo2Rate: Double = 1.0
+    @State private var lfo2Waveform: Int = 0  // Sine
+    @State private var lfo2SyncEnabled: Bool = false
+    @State private var lfo2SyncDivision: Int = 2  // 1/4
+    // mod マトリクス 8 スロット。source: 0=None,1=LFO1,2=Velocity,3=AmpEnv,4=FilterEnv,5=LFO2
+    @State private var modSource: [Int] = Array(repeating: 1, count: 8)
+    @State private var modDest: [Int] = Array(repeating: 0, count: 8)      // 0=None,1=Pitch,2=Cutoff...
+    @State private var modAmount: [Double] = Array(repeating: 0, count: 8)  // [-1,1]
+    @State private var modPolarity: [Int] = Array(repeating: -1, count: 8)  // -1=継承,0=bipolar,1=unipolar
     @State private var tempoBpm: Double = 120.0
     @State private var distortionMode: Int = 0
     @State private var distortionDrive: Double = 0.0
@@ -126,6 +131,10 @@ struct ContentView: View {
                     lfoSyncDivision: $lfoSyncDivision,
                     lfoPolarity: $lfoPolarity,
                     lfoCurvePreset: $lfoCurvePreset,
+                    lfo2Rate: $lfo2Rate,
+                    lfo2Waveform: $lfo2Waveform,
+                    lfo2SyncEnabled: $lfo2SyncEnabled,
+                    lfo2SyncDivision: $lfo2SyncDivision,
                     modSource: $modSource,
                     modDest: $modDest,
                     modAmount: $modAmount,

@@ -332,6 +332,54 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertGreaterThan(meanAbsDiff, 0.01)
     }
 
+    func testModSlotLfo2SourceChangesOutput() {
+        // LFO2 (source=5) を別レートで Cutoff へ繋ぐと、繋がない場合と出力が変わる。
+        func render(_ routeLfo2: Bool) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setFilterType(0)
+            kernel.setFilterCutoff(800.0)
+            kernel.setLfo2Rate(7.0)
+            if routeLfo2 { kernel.setModSlot(0, source: 5, destination: 2, amount: 0.7) }  // LFO2 -> Cutoff
+            kernel.setModSlotPolarity(0, polarity: 1)
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 4096)
+        }
+        let noRoute = render(false)
+        let routed = render(true)
+        var differs = false
+        for i in 0..<min(noRoute.count, routed.count) where abs(noRoute[i] - routed[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
+    func testModSlotEnvelopeSourceChangesOutput() {
+        // AmpEnv (source=3) を Cutoff へ繋ぐか否かで出力が変わる (エンベロープ設定は固定)。
+        func render(_ routeEnv: Bool) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setFilterType(0)
+            kernel.setFilterCutoff(400.0)
+            kernel.setAttack(seconds: 0.001)
+            kernel.setDecay(seconds: 0.15)
+            kernel.setSustain(level: 0.3)
+            if routeEnv { kernel.setModSlot(0, source: 3, destination: 2, amount: 1.0) }  // AmpEnv -> Cutoff
+            kernel.setModSlotPolarity(0, polarity: 1)
+            kernel.noteOn(midi: 48, velocity: 100)
+            return renderBlockLeft(kernel, frames: 8192)
+        }
+        let noRoute = render(false)
+        let routed = render(true)
+        var meanAbsDiff = 0.0
+        for i in 0..<min(noRoute.count, routed.count) {
+            meanAbsDiff += Double(abs(noRoute[i] - routed[i]))
+        }
+        meanAbsDiff /= Double(noRoute.count)
+        XCTAssertGreaterThan(meanAbsDiff, 0.01)
+    }
+
     func testNoteOffStopsOutput() {
         let kernel = MoireDSPKernel(sampleRate: 48000)
         kernel.setGain(1.0)

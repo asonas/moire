@@ -129,6 +129,10 @@ struct SynthPanel: View {
     @Binding var lfoSyncDivision: Int
     @Binding var lfoPolarity: Int
     @Binding var lfoCurvePreset: Int
+    @Binding var lfo2Rate: Double
+    @Binding var lfo2Waveform: Int
+    @Binding var lfo2SyncEnabled: Bool
+    @Binding var lfo2SyncDivision: Int
     @Binding var modSource: [Int]
     @Binding var modDest: [Int]
     @Binding var modAmount: [Double]
@@ -244,6 +248,10 @@ struct SynthPanel: View {
                 lfoSyncDivision: $lfoSyncDivision,
                 lfoPolarity: $lfoPolarity,
                 lfoCurvePreset: $lfoCurvePreset,
+                lfo2Rate: $lfo2Rate,
+                lfo2Waveform: $lfo2Waveform,
+                lfo2SyncEnabled: $lfo2SyncEnabled,
+                lfo2SyncDivision: $lfo2SyncDivision,
                 tempoBpm: $tempoBpm,
                 unisonCount: $unisonCount,
                 unisonDetune: $unisonDetune,
@@ -295,7 +303,7 @@ struct SynthPanel: View {
                 )
                 FilterPanel(engine: engine, filterCutoff: $filterCutoff, filterResonance: $filterResonance, filterType: $filterType, filterEnvDepth: $filterEnvDepth, filterDrive: $filterDrive)
                 EnvelopePanel(engine: engine, attack: $attack, decay: $decay, sustain: $sustain, release: $release, filterEnvAttack: $filterEnvAttack, filterEnvDecay: $filterEnvDecay, filterEnvSustain: $filterEnvSustain, filterEnvRelease: $filterEnvRelease)
-                ModulationPanel(engine: engine, lfoRate: $lfoRate, lfoWaveform: $lfoWaveform, lfoDepth: $lfoDepth, lfoDestination: $lfoDestination, lfoSyncEnabled: $lfoSyncEnabled, lfoSyncDivision: $lfoSyncDivision, lfoPolarity: $lfoPolarity, lfoCurvePreset: $lfoCurvePreset, tempoBpm: $tempoBpm, unisonCount: $unisonCount, unisonDetune: $unisonDetune, unisonSpread: $unisonSpread)
+                ModulationPanel(engine: engine, lfoRate: $lfoRate, lfoWaveform: $lfoWaveform, lfoDepth: $lfoDepth, lfoDestination: $lfoDestination, lfoSyncEnabled: $lfoSyncEnabled, lfoSyncDivision: $lfoSyncDivision, lfoPolarity: $lfoPolarity, lfoCurvePreset: $lfoCurvePreset, lfo2Rate: $lfo2Rate, lfo2Waveform: $lfo2Waveform, lfo2SyncEnabled: $lfo2SyncEnabled, lfo2SyncDivision: $lfo2SyncDivision, tempoBpm: $tempoBpm, unisonCount: $unisonCount, unisonDetune: $unisonDetune, unisonSpread: $unisonSpread)
                 ModMatrixPanel(engine: engine, modSource: $modSource, modDest: $modDest, modAmount: $modAmount, modPolarity: $modPolarity)
                 DistortionPanel(engine: engine, distortionMode: $distortionMode, distortionDrive: $distortionDrive, distortionMix: $distortionMix)
             }

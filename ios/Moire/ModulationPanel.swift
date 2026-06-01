@@ -10,6 +10,10 @@ struct ModulationPanel: View {
     @Binding var lfoSyncDivision: Int
     @Binding var lfoPolarity: Int
     @Binding var lfoCurvePreset: Int
+    @Binding var lfo2Rate: Double
+    @Binding var lfo2Waveform: Int
+    @Binding var lfo2SyncEnabled: Bool
+    @Binding var lfo2SyncDivision: Int
     @Binding var tempoBpm: Double
     @Binding var unisonCount: Int
     @Binding var unisonDetune: Double
@@ -24,25 +28,13 @@ struct ModulationPanel: View {
                 lfoBlock
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 Divider()
+                lfo2Block
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                Divider()
                 unisonBlock
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
-        .onChange(of: lfoRate) { _, v in engine.setLfoRate(v) }
-        .onChange(of: lfoWaveform) { _, v in
-            // Custom (4) を選んだら現在のカーブプリセットを適用する。
-            if v == 4 { engine.setLfoCurvePreset(lfoCurvePreset) } else { engine.setLfoWaveform(v) }
-        }
-        .onChange(of: lfoDepth) { _, v in engine.setLfoDepth(v) }
-        .onChange(of: lfoDestination) { _, v in engine.setLfoDestination(v) }
-        .onChange(of: lfoSyncEnabled) { _, v in engine.setLfoSyncEnabled(v) }
-        .onChange(of: lfoSyncDivision) { _, v in engine.setLfoSyncDivision(v) }
-        .onChange(of: lfoPolarity) { _, v in engine.setLfoPolarity(v) }
-        .onChange(of: lfoCurvePreset) { _, v in engine.setLfoCurvePreset(v) }
-        .onChange(of: tempoBpm) { _, v in engine.setTempoBpm(v) }
-        .onChange(of: unisonCount) { _, v in engine.setUnisonCount(v) }
-        .onChange(of: unisonDetune) { _, v in engine.setUnisonDetuneCents(v) }
-        .onChange(of: unisonSpread) { _, v in engine.setUnisonSpread(v) }
     }
 
     private var lfoBlock: some View {
@@ -143,6 +135,70 @@ struct ModulationPanel: View {
                 }
             }
         }
+        .onChange(of: lfoRate) { _, v in engine.setLfoRate(v) }
+        .onChange(of: lfoWaveform) { _, v in
+            // Custom (4) を選んだら現在のカーブプリセットを適用する。
+            if v == 4 { engine.setLfoCurvePreset(lfoCurvePreset) } else { engine.setLfoWaveform(v) }
+        }
+        .onChange(of: lfoDepth) { _, v in engine.setLfoDepth(v) }
+        .onChange(of: lfoDestination) { _, v in engine.setLfoDestination(v) }
+        .onChange(of: lfoSyncEnabled) { _, v in engine.setLfoSyncEnabled(v) }
+        .onChange(of: lfoSyncDivision) { _, v in engine.setLfoSyncDivision(v) }
+        .onChange(of: lfoPolarity) { _, v in engine.setLfoPolarity(v) }
+        .onChange(of: lfoCurvePreset) { _, v in engine.setLfoCurvePreset(v) }
+        .onChange(of: tempoBpm) { _, v in engine.setTempoBpm(v) }
+    }
+
+    private var lfo2Block: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("LFO2")
+                    .font(.caption2.bold())
+                Spacer()
+                Picker("Wave2", selection: $lfo2Waveform) {
+                    Text("Sine").tag(0)
+                    Text("Tri").tag(1)
+                    Text("Sqr").tag(2)
+                    Text("Saw").tag(3)
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .controlSize(.small)
+            }
+
+            Toggle("Sync", isOn: $lfo2SyncEnabled)
+                .toggleStyle(.button)
+                .controlSize(.small)
+                .font(.caption2)
+
+            if lfo2SyncEnabled {
+                HStack {
+                    Text("Div")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                    Picker("Division2", selection: $lfo2SyncDivision) {
+                        ForEach(Array(divisionLabels.enumerated()), id: \.offset) { idx, label in
+                            Text(label).tag(idx)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .controlSize(.small)
+                }
+            } else {
+                KnobControl(title: "Rate", value: $lfo2Rate, range: 0.01...30.0, defaultValue: 1.0, size: 46) {
+                    String(format: "%.2fHz", $0)
+                }
+            }
+
+            Text("source=LFO2")
+                .font(.caption2.monospaced())
+                .foregroundStyle(.secondary)
+        }
+        .onChange(of: lfo2Rate) { _, v in engine.setLfo2Rate(v) }
+        .onChange(of: lfo2Waveform) { _, v in engine.setLfo2Waveform(v) }
+        .onChange(of: lfo2SyncEnabled) { _, v in engine.setLfo2SyncEnabled(v) }
+        .onChange(of: lfo2SyncDivision) { _, v in engine.setLfo2SyncDivision(v) }
     }
 
     private var unisonBlock: some View {
@@ -171,5 +227,8 @@ struct ModulationPanel: View {
                 }
             }
         }
+        .onChange(of: unisonCount) { _, v in engine.setUnisonCount(v) }
+        .onChange(of: unisonDetune) { _, v in engine.setUnisonDetuneCents(v) }
+        .onChange(of: unisonSpread) { _, v in engine.setUnisonSpread(v) }
     }
 }

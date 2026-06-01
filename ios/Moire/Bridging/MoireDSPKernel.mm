@@ -143,6 +143,11 @@
 - (void)setLfoSyncDivision:(int)division { _synth->setLfoSyncDivision(division); }
 - (void)setLfoPolarity:(int)polarity { _synth->setLfoPolarity(polarity); }
 - (void)setLfoCurvePreset:(int)preset { _synth->setLfoCurvePreset(preset); }
+- (void)setLfo2Rate:(double)hz { _synth->setLfo2Rate(hz); }
+- (void)setLfo2Waveform:(int)waveform { _synth->setLfo2Waveform(waveform); }
+- (void)setLfo2CurvePreset:(int)preset { _synth->setLfo2CurvePreset(preset); }
+- (void)setLfo2SyncEnabled:(BOOL)enabled { _synth->setLfo2SyncEnabled(enabled); }
+- (void)setLfo2SyncDivision:(int)division { _synth->setLfo2SyncDivision(division); }
 - (void)setModSlot:(int)index source:(int)source destination:(int)destination amount:(double)amount {
   _synth->setModSlot(index, source, destination, amount);
 }

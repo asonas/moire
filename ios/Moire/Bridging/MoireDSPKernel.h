@@ -108,6 +108,13 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 // 0=Down Ramp, 1=Up Ramp, 2=Wobble2, 3=Pulse, 4=Sine-ish。
 - (void)setLfoCurvePreset:(int)preset NS_SWIFT_NAME(setLfoCurvePreset(_:));
 
+// 第二 LFO (mod マトリクスの source=5)。tempo BPM は LFO1 と共有。
+- (void)setLfo2Rate:(double)hz NS_SWIFT_NAME(setLfo2Rate(_:));
+- (void)setLfo2Waveform:(int)waveform NS_SWIFT_NAME(setLfo2Waveform(_:));
+- (void)setLfo2CurvePreset:(int)preset NS_SWIFT_NAME(setLfo2CurvePreset(_:));
+- (void)setLfo2SyncEnabled:(BOOL)enabled NS_SWIFT_NAME(setLfo2SyncEnabled(_:));
+- (void)setLfo2SyncDivision:(int)division NS_SWIFT_NAME(setLfo2SyncDivision(_:));
+
 // Mod マトリクス (main thread)。index は [0,4)。source: 0=None, 1=Lfo, 2=Velocity。
 // destination: 0=None,1=Pitch,2=Cutoff,3=Volume,4=FramePosition,5=Pan,6=FilterDrive,7=OscWarp,
 // 8=OscSync,9=FmAmount。amount は [-1,1]。
