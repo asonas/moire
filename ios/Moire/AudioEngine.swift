@@ -125,6 +125,16 @@ final class AudioEngine {
     /// ハードシンク (kSync) [0, 1]。0 = シンクなし。
     func setOsc1Sync(_ sync: Double) { kernel.setOsc1Sync(sync) }
     func setOsc2Sync(_ sync: Double) { kernel.setOsc2Sync(sync) }
+
+    func setOsc3Enabled(_ enabled: Bool) { kernel.setOsc3Enabled(enabled) }
+    func setOsc3Detune(_ semitones: Double) { kernel.setOsc3Detune(semitones) }
+    func setOsc3Level(_ level: Double) { kernel.setOsc3Level(level) }
+    func setOsc3Warp(_ warp: Double) { kernel.setOsc3Warp(warp) }
+    func setOsc3Sync(_ sync: Double) { kernel.setOsc3Sync(sync) }
+    func setOsc3FramePosition(_ position: Double) { kernel.setOsc3FramePosition(position) }
+    func setNoiseLevel(_ level: Double) { kernel.setNoiseLevel(level) }
+    func setSubLevel(_ level: Double) { kernel.setSubLevel(level) }
+    func setSubWaveform(_ waveform: Int) { kernel.setSubWaveform(Int32(waveform)) }
     /// オシレータ間 FM (kFM_OSC2)。osc2 → osc1 [0, 1]。0 = FM なし。
     func setFmAmount(_ amount: Double) { kernel.setFmAmount(amount) }
 
