@@ -18,10 +18,10 @@ struct DistortionPanel: View {
             .onChange(of: distortionMode) { _, v in engine.setDistortionMode(v) }
 
             HStack(spacing: 10) {
-                KnobControl(title: "Drive", value: $distortionDrive, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+                KnobControl(title: "Drive", value: $distortionDrive, range: 0.0...1.0, defaultValue: 0.0, size: 46) {
                     String(format: "%.2f", $0)
                 }
-                KnobControl(title: "Mix", value: $distortionMix, range: 0.0...1.0, defaultValue: 1.0, size: 58) {
+                KnobControl(title: "Mix", value: $distortionMix, range: 0.0...1.0, defaultValue: 1.0, size: 46) {
                     String(format: "%.2f", $0)
                 }
             }

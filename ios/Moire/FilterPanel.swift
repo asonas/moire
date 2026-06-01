@@ -27,7 +27,7 @@ struct FilterPanel: View {
                     ),
                     range: 0.0...1.0,
                     defaultValue: cutoffHzToSlider(20000.0),
-                    size: 86
+                    size: 64
                 ) { _ in
                     filterCutoff >= 1000
                     ? String(format: "%.1f kHz", filterCutoff / 1000.0)
@@ -35,15 +35,15 @@ struct FilterPanel: View {
                 }
 
                 VStack(spacing: 8) {
-                    KnobControl(title: "Reso", value: $filterResonance, range: 0.5...20.0, defaultValue: 0.707, size: 58) {
+                    KnobControl(title: "Reso", value: $filterResonance, range: 0.5...20.0, defaultValue: 0.707, size: 46) {
                         String(format: "%.1f", $0)
                     }
-                    KnobControl(title: "Env", value: $filterEnvDepth, range: -1.0...1.0, defaultValue: 0.0, size: 58) {
+                    KnobControl(title: "Env", value: $filterEnvDepth, range: -1.0...1.0, defaultValue: 0.0, size: 46) {
                         String(format: "%+.2f", $0)
                     }
                 }
 
-                KnobControl(title: "Drive", value: $filterDrive, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+                KnobControl(title: "Drive", value: $filterDrive, range: 0.0...1.0, defaultValue: 0.0, size: 46) {
                     String(format: "%.0f%%", $0 * 100.0)
                 }
             }

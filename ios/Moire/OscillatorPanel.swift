@@ -129,10 +129,10 @@ struct OscillatorPanel: View {
 
     private var noiseSubFmRow: some View {
         HStack(spacing: 8) {
-            KnobControl(title: "Noise", value: $noiseLevel, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+            KnobControl(title: "Noise", value: $noiseLevel, range: 0.0...1.0, defaultValue: 0.0, size: 46) {
                 String(format: "%.0f%%", $0 * 100.0)
             }
-            KnobControl(title: "Sub", value: $subLevel, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+            KnobControl(title: "Sub", value: $subLevel, range: 0.0...1.0, defaultValue: 0.0, size: 46) {
                 String(format: "%.0f%%", $0 * 100.0)
             }
             VStack(spacing: 4) {
@@ -145,7 +145,7 @@ struct OscillatorPanel: View {
                 .pickerStyle(.segmented)
                 .controlSize(.small)
             }
-            KnobControl(title: "FM 2→1", value: $fmAmount, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+            KnobControl(title: "FM 2→1", value: $fmAmount, range: 0.0...1.0, defaultValue: 0.0, size: 46) {
                 String(format: "%.0f%%", $0 * 100.0)
             }
         }
@@ -173,21 +173,21 @@ struct OscillatorPanel: View {
             }
 
             HStack(spacing: 8) {
-                KnobControl(title: "Level", value: level, range: 0.0...1.0, defaultValue: title == "Osc 1" ? 1.0 : 0.0, size: 58)
+                KnobControl(title: "Level", value: level, range: 0.0...1.0, defaultValue: title == "Osc 1" ? 1.0 : 0.0, size: 46)
                     .disabled(!enabled.wrappedValue)
-                KnobControl(title: "Detune", value: detune, range: -24.0...24.0, defaultValue: 0.0, unit: "st", size: 58) {
+                KnobControl(title: "Detune", value: detune, range: -24.0...24.0, defaultValue: 0.0, unit: "st", size: 46) {
                     String(format: "%+.1f st", $0)
                 }
                 .disabled(!enabled.wrappedValue)
-                KnobControl(title: "Frame", value: frame, range: 0.0...max(0.001, frameMax), defaultValue: 0.0, size: 58) {
+                KnobControl(title: "Frame", value: frame, range: 0.0...max(0.001, frameMax), defaultValue: 0.0, size: 46) {
                     String(format: "%.1f", $0)
                 }
                 .disabled(!enabled.wrappedValue || frameMax <= 0)
-                KnobControl(title: "Warp", value: warp, range: -1.0...1.0, defaultValue: 0.0, size: 58) {
+                KnobControl(title: "Warp", value: warp, range: -1.0...1.0, defaultValue: 0.0, size: 46) {
                     String(format: "%+.0f%%", $0 * 100.0)
                 }
                 .disabled(!enabled.wrappedValue)
-                KnobControl(title: "Sync", value: sync, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+                KnobControl(title: "Sync", value: sync, range: 0.0...1.0, defaultValue: 0.0, size: 46) {
                     String(format: "%.0f%%", $0 * 100.0)
                 }
                 .disabled(!enabled.wrappedValue)
