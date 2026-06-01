@@ -145,6 +145,50 @@ TEST_CASE("Synth: mod slot Lfo->OscWarp modulates the output") {
   CHECK(differs);
 }
 
+TEST_CASE("Synth: osc1 hard sync changes the output") {
+  auto render = [](double sync) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setOsc1Sync(sync);
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto clean = render(0.0);
+  const auto synced = render(0.5);
+  bool differs = false;
+  for (std::size_t i = 0; i < clean.size(); ++i) {
+    if (std::abs(clean[i] - synced[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
+TEST_CASE("Synth: mod slot Lfo->OscSync modulates the output") {
+  auto render = [](bool routeSync) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setLfoRate(5.0);
+    synth.setLfoPolarity(1);  // unipolar → sync が [0, amount] で揺れる
+    if (routeSync) synth.setModSlot(0, 1, 8, 1.0);  // Lfo -> OscSync
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto noSync = render(false);
+  const auto syncMod = render(true);
+  bool differs = false;
+  for (std::size_t i = 0; i < noSync.size(); ++i) {
+    if (std::abs(noSync[i] - syncMod[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: unipolar polarity changes cutoff-modulated output vs bipolar") {
   auto render = [](int polarity) {
     moire::Synth synth;
