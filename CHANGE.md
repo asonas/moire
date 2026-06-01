@@ -2,6 +2,23 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## オシレータ間 FM (WUB ベース Phase 2-6)
+
+- 2026-06-01 on `feature/osc-fm`
+
+変更点:
+
+- WavetableOscillator に**オシレータ間 FM (Serum kFM_OSC2 相当・osc2 → osc1 の位相変調)** を追加。これでオシレータのワープ三要素 (位相歪み・ハードシンク・FM) が揃った
+  - `WavetableVoice` に**位相変調入力 phase_mod を取る 6 引数 processSample** を追加。`read = phase_distort(phase_sync(frac(phase + pm), sync), warp)` で位相歪み・ハードシンクと合成。pm=0 で恒等
+  - pm は per-sample 入力 (atomic ではない)。別オシレータの出力を毎サンプル渡して FM を作る
+  - `Synth::setFmAmount` [0,1] + fm_amount_ atomic。mod マトリクス宛先に **FmAmount (dest=9)** を追加 (`apply_mod_destination` case 9)
+  - render は osc2 を先に計算して FM モジュレータにし、`pm = osc2_sample * fm` を osc1 の 6 引数 processSample へ注入。osc2 が無効でも fm>0 なら FM ソースとして計算する
+- ブリッジ: `MoireDSPKernel.setFmAmount(_:)`、`AudioEngine` 経由で露出
+- UI: `OscillatorPanel` にパネルレベルの FM ノブ (FM 2→1)、`ModMatrixPanel` の宛先に "FM" を追加
+- WUB Bass パッチに適用: osc2 を +12 (オクターブ上) の FM モジュレータにし (それ自体は鳴らさず)、fm 0.15 + 同じ LFO を mod スロット 3 経由で FmAmount にも送り (amount 0.2)、金属的な倍音がワブルに同期して動く
+- DSP テスト +7 (WavetableVoice phase_mod 3 / synth 4)、iOS テスト +2 (`testFmAmountChangesOutput` / `testModMatrixFmAmountDestinationChangesOutput`)。DSP 全 green、iOS 全 36 テスト green (iPad Pro 13-inch M5 / iOS 26.5)
+- これでノート「WUB_Emerge Bass 再現に足りない機能」の最優先項目「オシレータのワープ」が完了。後続: mod ソース拡張 (複数 LFO / エンベロープ / velocity)、カスタムカーブ手描き編集など
+
 ## オシレータのハードシンク (WUB ベース Phase 2-5)
 
 - 2026-06-01 on `feature/osc-sync`

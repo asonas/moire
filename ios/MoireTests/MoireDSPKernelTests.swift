@@ -78,6 +78,46 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertTrue(differs)
     }
 
+    func testFmAmountChangesOutput() {
+        func render(_ fm: Double) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setOsc2Detune(12.0)  // osc2 を FM モジュレータに
+            kernel.setFmAmount(fm)
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let clean = render(0.0)
+        let fmmed = render(0.6)
+        var differs = false
+        for i in 0..<min(clean.count, fmmed.count) where abs(clean[i] - fmmed[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
+    func testModMatrixFmAmountDestinationChangesOutput() {
+        func render(_ routeFm: Bool) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setOsc2Detune(12.0)
+            kernel.setLfoRate(5.0)
+            kernel.setLfoPolarity(1)  // unipolar
+            if routeFm { kernel.setModSlot(0, source: 1, destination: 9, amount: 1.0) }  // Lfo -> FmAmount
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let noFm = render(false)
+        let fmMod = render(true)
+        var differs = false
+        for i in 0..<min(noFm.count, fmMod.count) where abs(noFm[i] - fmMod[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
     func testOsc1SyncChangesOutput() {
         func render(_ sync: Double) -> [Float] {
             let kernel = MoireDSPKernel(sampleRate: 48000)

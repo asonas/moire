@@ -125,6 +125,8 @@ final class AudioEngine {
     /// ハードシンク (kSync) [0, 1]。0 = シンクなし。
     func setOsc1Sync(_ sync: Double) { kernel.setOsc1Sync(sync) }
     func setOsc2Sync(_ sync: Double) { kernel.setOsc2Sync(sync) }
+    /// オシレータ間 FM (kFM_OSC2)。osc2 → osc1 [0, 1]。0 = FM なし。
+    func setFmAmount(_ amount: Double) { kernel.setFmAmount(amount) }
 
     /// ADSR Attack 時間 (秒)。
     func setAttack(seconds: Double) {

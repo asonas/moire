@@ -92,6 +92,7 @@
 - (void)setOsc2Warp:(double)warp { _synth->setOsc2Warp(warp); }
 - (void)setOsc1Sync:(double)sync { _synth->setOsc1Sync(sync); }
 - (void)setOsc2Sync:(double)sync { _synth->setOsc2Sync(sync); }
+- (void)setFmAmount:(double)amount { _synth->setFmAmount(amount); }
 
 - (NSUInteger)numFrames {
     return static_cast<NSUInteger>(_synth->numFrames());

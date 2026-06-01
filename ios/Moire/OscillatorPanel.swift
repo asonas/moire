@@ -15,6 +15,7 @@ struct OscillatorPanel: View {
     @Binding var osc2Warp: Double
     @Binding var osc1Sync: Double
     @Binding var osc2Sync: Double
+    @Binding var fmAmount: Double
     let frameMax: Double
     let onWavetableChange: (String) -> Void
 
@@ -54,6 +55,18 @@ struct OscillatorPanel: View {
                 isToggleVisible: true
             )
             .opacity(osc2Enabled ? 1.0 : 0.55)
+
+            Divider()
+
+            HStack {
+                Text("FM 2→1")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+                Spacer()
+                KnobControl(title: "FM", value: $fmAmount, range: 0.0...1.0, defaultValue: 0.0, size: 58) {
+                    String(format: "%.0f%%", $0 * 100.0)
+                }
+            }
         }
         .onChange(of: osc1Detune) { _, v in engine.setOsc1Detune(v) }
         .onChange(of: osc2Detune) { _, v in engine.setOsc2Detune(v) }
@@ -66,6 +79,7 @@ struct OscillatorPanel: View {
         .onChange(of: osc2Warp) { _, v in engine.setOsc2Warp(v) }
         .onChange(of: osc1Sync) { _, v in engine.setOsc1Sync(v) }
         .onChange(of: osc2Sync) { _, v in engine.setOsc2Sync(v) }
+        .onChange(of: fmAmount) { _, v in engine.setFmAmount(v) }
     }
 
     private func oscillatorRow(

@@ -17,6 +17,7 @@ struct ContentView: View {
     @State private var osc2Warp: Double = 0.0
     @State private var osc1Sync: Double = 0.0
     @State private var osc2Sync: Double = 0.0
+    @State private var fmAmount: Double = 0.0
     @State private var frameMax: Double = 0.0
     @State private var attack: Double = 0.005
     @State private var decay: Double = 0.1
@@ -100,6 +101,7 @@ struct ContentView: View {
                     osc2Warp: $osc2Warp,
                     osc1Sync: $osc1Sync,
                     osc2Sync: $osc2Sync,
+                    fmAmount: $fmAmount,
                     frameMax: frameMax,
                     attack: $attack,
                     decay: $decay,
@@ -311,6 +313,12 @@ struct ContentView: View {
         // ハードシンクで倍音をさらに足し、LFO でスイープさせる (下の mod スロット 2)。
         osc1Sync = 0.2
         engine.setOsc1Sync(0.2)
+        // osc2 を 1 オクターブ上の FM モジュレータにする (osc2 自体は鳴らさず FM ソースのみ)。
+        // 控えめに掛けつつ LFO でスイープ (下の mod スロット 3)。
+        osc2Detune = 12.0
+        engine.setOsc2Detune(12.0)
+        fmAmount = 0.15
+        engine.setFmAmount(0.15)
 
         // 立ち上がりの速いサステイン系エンベロープ。
         attack = 0.002; decay = 0.08; sustain = 0.85; release = 0.12
@@ -347,6 +355,10 @@ struct ContentView: View {
         // ハードシンクも同じ LFO でスイープさせ、シンク特有の倍音がワブルに乗る。
         modDest[2] = 8; modAmount[2] = 0.3  // Lfo -> OscSync
         engine.setModSlot(2, source: 1, destination: 8, amount: 0.3)
+
+        // FM 量も同じ LFO でスイープさせ、金属的な倍音がワブルに同期して動く。
+        modDest[3] = 9; modAmount[3] = 0.2  // Lfo -> FmAmount
+        engine.setModSlot(3, source: 1, destination: 9, amount: 0.2)
 
         // グロウルのためのディストーション。
         distortionMode = 2; distortionDrive = 0.55; distortionMix = 1.0

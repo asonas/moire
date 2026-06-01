@@ -50,6 +50,8 @@ typedef NS_ENUM(NSInteger, MoireScopeTrace) {
 // ハードシンク (kSync) [0, 1]。0 = シンクなし。
 - (void)setOsc1Sync:(double)sync NS_SWIFT_NAME(setOsc1Sync(_:));
 - (void)setOsc2Sync:(double)sync NS_SWIFT_NAME(setOsc2Sync(_:));
+// オシレータ間 FM (kFM_OSC2)。osc2 → osc1 [0, 1]。0 = FM なし。
+- (void)setFmAmount:(double)amount NS_SWIFT_NAME(setFmAmount(_:));
 
 /// 現在ロード済みのフレーム数。init 直後は 1 (内蔵サイン波)。
 @property (nonatomic, readonly) NSUInteger numFrames;
