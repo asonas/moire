@@ -40,6 +40,9 @@ struct OscillatorPanel: View {
         noiseSubFmRow
     }
 
+    // NOTE: onChange ハンドラを body と panelWithOsc12Changes の2チェーンに分割しているのは
+    // Swift の型推論タイムアウト ("unable to type-check this expression in reasonable time") 回避のため。
+    // 1チェーンに統合し直すとビルドが通らなくなるので、まとめないこと。
     var body: some View {
         panelWithOsc12Changes
             .onChange(of: fmAmount) { _, v in engine.setFmAmount(v) }
