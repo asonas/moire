@@ -86,6 +86,11 @@ class Synth {
   // 0=Down Ramp, 1=Up Ramp, 2=Wobble2, 3=Pulse, 4=Sine-ish。
   void setLfoCurvePreset(int preset) noexcept;
 
+  // 任意点列でカスタムカーブを設定し、波形を Custom にする (main thread)。
+  void setLfoCustomCurvePoints(const float* xs, const float* ys, std::size_t count) noexcept;
+  // loopback (Envelope モード)。有効時、noteOn で LFO を位相 0 に再トリガする。
+  void setLfoLoopback(bool enabled, double start, double end) noexcept;
+
   // LFO テンポ同期 (main thread)。sync 有効時は bpm と division から実効レートを算出する。
   // division: 0=1/1, 1=1/2, 2=1/4, 3=1/8, 4=1/16, 5=1/32, 6=1/4T, 7=1/8T, 8=1/16T, 9=1/8D, 10=1/4D。
   void setTempoBpm(double bpm) noexcept;
@@ -227,6 +232,7 @@ class Synth {
   std::atomic<int> lfo_sync_division_{2};  // 1/4
   std::atomic<double> lfo_free_rate_hz_{1.0};
   std::atomic<int> lfo_polarity_{0};  // 0=bipolar, 1=unipolar
+  std::atomic<bool> lfo_loopback_enabled_{false};
   LFO lfo2_;
   std::atomic<bool> lfo2_sync_enabled_{false};
   std::atomic<int> lfo2_sync_division_{2};  // 1/4
