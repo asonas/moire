@@ -390,8 +390,13 @@ struct ContentView: View {
 
         // mod スロットは全て同じ LFO ソースだが、drive/warp/sync/FM は加算方向のみ意味を持つため
         // 接続ごとに unipolar を明示する (cutoff だけ bipolar、他は unipolar に分離できる)。
-        modSource = [1, 1, 1, 1]
-        modPolarity = [1, 1, 1, 1]
+        // 配列は必ず 8 スロット分を確保する。短いリテラルで上書きすると ModMatrixPanel の
+        // ForEach(0..<8) が範囲外 subscript でクラッシュする (旧 4 スロット時代の名残)。
+        // 下で使う 0-3 以外 (4-7) は dest=None / amount=0 の inert 状態にしておく。
+        modSource = Array(repeating: 1, count: 8)
+        modDest = Array(repeating: 0, count: 8)
+        modAmount = Array(repeating: 0.0, count: 8)
+        modPolarity = Array(repeating: 1, count: 8)
 
         // 同じ LFO を mod スロット経由でフィルタドライブにも送り、カットオフ開閉に同期して
         // グロウルが増減するようにする (drive は base 0.4 から最大 +0.4 まで揺れる)。
