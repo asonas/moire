@@ -2,6 +2,23 @@
 
 main に取り込まれた機能のサマリ。新しいものほど上に並ぶ。
 
+## オシレータ三基目・ノイズ・専用サブ (WUB ベース Phase 2-10)
+
+- 2026-06-01 on `feature/osc3-noise-sub`
+
+変更点:
+
+- **第三オシレータ (Osc 3)**: 各 `VoiceSlot` に `WavetableVoice voice3` を追加。osc1 並みのフル機能 (level / detune / warp / sync / frame position)、共有 `WavetableStore` を使用、既定 off のトグル付き。FM 経路 (osc2→osc1) は現状維持で osc3 は無関係。render の per-voice `mixed` に `osc3_enabled` ゲートで加算
+- **ホワイトノイズ源**: header-only `NoiseSource` (voice ごと決定的 xorshift32、`[-1,1)`)。コンストラクタで voice ごとに無相関シードを与え、`mixed` に level>0 ゲートでフィルタ前加算。env・cluster_gain・ZDF フィルタ・ドライブを通る
+- **専用サブオシレータ**: header-only `SubOscillator` (位相アキュムレータ、Sine/Square 選択)。各 voice の base note の 1 オクターブ下を追従 (ピッチ変調は追わず土台として安定)。`mixed` に level 付きでフィルタ前加算 (位相連続性のため毎サンプル tick し level で gate)
+- **mod 宛先拡張**: `LfoDestination` に `Osc3Warp(10)` / `Osc3Sync(11)` を追加。`apply_mod_destination` に osc3 warp/sync 用アキュムレータ2つを足し、4つの呼び出し経路 (単一 LFO dest / mod スロット / velocity / envelope) と `DerivedMods`・`derive` を更新。osc3 の warp/sync を LFO 等で毎サンプル揺らせる
+- ブリッジ/AudioEngine: `setOsc3Enabled/Detune/Level/Warp/Sync/FramePosition`、`setNoiseLevel`、`setSubLevel`、`setSubWaveform`
+- UI: `OscillatorPanel` に Osc 3 行 (既存 `oscillatorRow` 流用) と Noise / Sub / Sub Wave(Sine/Sqr) / FM のコンパクト帯を追加。9 バインディングを ContentView → SynthPanel (OscillatorPanel 呼び出し2箇所) → OscillatorPanel へ配線。型推論タイムアウト回避のため body の onChange チェーンを2分割 (計算プロパティ抽出、挙動不変、理由をコメント明記)
+- WUB Bass パッチ更新: 土台の底上げとして控えめな Sine サブ (level 0.5, -1oct) とホワイトノイズ (level 0.06) を有効化。osc3 は既定 off のまま (osc2 を FM ソースに使う現構成を尊重)。値は実機試聴で調整前提
+- DSP テスト: `NoiseSource` 4 / `SubOscillator` 3 / Synth 統合 (osc3/noise/sub/全ジェネレータ finite) 4 / mod 宛先 (Osc3Warp/Osc3Sync) 2。DSP 全 green、iOS 全 55 テスト green (iPad Pro 13-inch M5)
+- これでノート「WUB_Emerge Bass 再現に足りない機能」の優先度#2 (オシレータ三基目・ノイズ・専用サブ) が完了。後続: FX チェーン (コンプ/EQ/リバーブ)、プリセット保存
+- 設計上の割り切り: サブの Square は非帯域制限 (naive) だが -1oct で WT オシより十分低くエイリアスは実用上問題なし。サブはピッチ変調非追従。`apply_mod_destination` の引数列が増えており、次の宛先追加前に ModAccum 構造体への集約を推奨
+
 ## カスタムカーブの手描き編集と loopback (WUB ベース Phase 2-9)
 
 - 2026-06-01 on `feature/custom-curve-editor`
