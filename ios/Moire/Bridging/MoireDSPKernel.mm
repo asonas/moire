@@ -146,6 +146,9 @@
 - (void)setModSlot:(int)index source:(int)source destination:(int)destination amount:(double)amount {
   _synth->setModSlot(index, source, destination, amount);
 }
+- (void)setModSlotPolarity:(int)index polarity:(int)polarity {
+  _synth->setModSlotPolarity(index, polarity);
+}
 
 - (NSUInteger)copyScopeSamplesForTrace:(MoireScopeTrace)trace
                             intoBuffer:(float *)buffer

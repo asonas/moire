@@ -43,8 +43,10 @@ struct ContentView: View {
     @State private var lfoSyncDivision: Int = 2  // 1/4
     @State private var lfoPolarity: Int = 0  // bipolar
     @State private var lfoCurvePreset: Int = 2  // Wobble2
-    @State private var modDest: [Int] = [0, 0, 0, 0]      // 0=None,1=Pitch,2=Cutoff,3=Volume,4=Frame,5=Pan
+    @State private var modSource: [Int] = [1, 1, 1, 1]    // 0=None,1=LFO,2=Velocity
+    @State private var modDest: [Int] = [0, 0, 0, 0]      // 0=None,1=Pitch,2=Cutoff,3=Volume,4=Frame,5=Pan...
     @State private var modAmount: [Double] = [0, 0, 0, 0]  // [-1,1]
+    @State private var modPolarity: [Int] = [-1, -1, -1, -1]  // -1=継承,0=bipolar,1=unipolar
     @State private var tempoBpm: Double = 120.0
     @State private var distortionMode: Int = 0
     @State private var distortionDrive: Double = 0.0
@@ -124,8 +126,10 @@ struct ContentView: View {
                     lfoSyncDivision: $lfoSyncDivision,
                     lfoPolarity: $lfoPolarity,
                     lfoCurvePreset: $lfoCurvePreset,
+                    modSource: $modSource,
                     modDest: $modDest,
                     modAmount: $modAmount,
+                    modPolarity: $modPolarity,
                     tempoBpm: $tempoBpm,
                     unisonCount: $unisonCount,
                     unisonDetune: $unisonDetune,
@@ -332,33 +336,44 @@ struct ContentView: View {
         engine.setFilterResonance(5.0); engine.setFilterEnvDepth(0.0)
         engine.setFilterDrive(0.4)
 
-        // ワブルの核: テンポ同期カスタムカーブ LFO → cutoff、unipolar で上方向スイープ。
+        // ワブルの核: テンポ同期カスタムカーブ LFO → cutoff。原音に倣い cutoff は
+        // bipolar で基準から上下に振らす (接続ごとの polarity)。振り幅が過大にならないよう
+        // depth はやや控えめにする。
         tempoBpm = 140.0; engine.setTempoBpm(140.0)
         lfoSyncEnabled = true; engine.setLfoSyncEnabled(true)
         lfoSyncDivision = 3; engine.setLfoSyncDivision(3)  // 1/8
-        lfoDepth = 1.0; engine.setLfoDepth(1.0)
+        lfoDepth = 0.6; engine.setLfoDepth(0.6)
         lfoDestination = 2; engine.setLfoDestination(2)  // Cutoff
-        lfoPolarity = 1; engine.setLfoPolarity(1)  // unipolar
+        lfoPolarity = 0; engine.setLfoPolarity(0)  // bipolar (cutoff は単一 dest 経路 = global polarity)
         lfoCurvePreset = 2  // Wobble2
         lfoWaveform = 4  // Custom
         engine.setLfoCurvePreset(2)
+
+        // mod スロットは全て同じ LFO ソースだが、drive/warp/sync/FM は加算方向のみ意味を持つため
+        // 接続ごとに unipolar を明示する (cutoff だけ bipolar、他は unipolar に分離できる)。
+        modSource = [1, 1, 1, 1]
+        modPolarity = [1, 1, 1, 1]
 
         // 同じ LFO を mod スロット経由でフィルタドライブにも送り、カットオフ開閉に同期して
         // グロウルが増減するようにする (drive は base 0.4 から最大 +0.4 まで揺れる)。
         modDest[0] = 6; modAmount[0] = 0.4  // Lfo -> FilterDrive
         engine.setModSlot(0, source: 1, destination: 6, amount: 0.4)
+        engine.setModSlotPolarity(0, polarity: 1)
 
         // さらに同じ LFO を osc1 の位相歪みにも送り、カットオフ開閉に同期して倍音が動く。
         modDest[1] = 7; modAmount[1] = 0.4  // Lfo -> OscWarp
         engine.setModSlot(1, source: 1, destination: 7, amount: 0.4)
+        engine.setModSlotPolarity(1, polarity: 1)
 
         // ハードシンクも同じ LFO でスイープさせ、シンク特有の倍音がワブルに乗る。
         modDest[2] = 8; modAmount[2] = 0.3  // Lfo -> OscSync
         engine.setModSlot(2, source: 1, destination: 8, amount: 0.3)
+        engine.setModSlotPolarity(2, polarity: 1)
 
         // FM 量も同じ LFO でスイープさせ、金属的な倍音がワブルに同期して動く。
         modDest[3] = 9; modAmount[3] = 0.2  // Lfo -> FmAmount
         engine.setModSlot(3, source: 1, destination: 9, amount: 0.2)
+        engine.setModSlotPolarity(3, polarity: 1)
 
         // グロウルのためのディストーション。
         distortionMode = 2; distortionDrive = 0.55; distortionMix = 1.0

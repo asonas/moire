@@ -234,9 +234,14 @@ final class AudioEngine {
     /// LFO カスタムカーブのプリセット (0=Down,1=Up,2=Wobble2,3=Pulse,4=Sine-ish)。波形を Custom にする。
     func setLfoCurvePreset(_ preset: Int) { kernel.setLfoCurvePreset(Int32(preset)) }
 
-    /// Mod スロット (index [0,4))。source: 0=None,1=Lfo。dest: 0=None,1=Pitch,2=Cutoff,3=Volume,4=Frame,5=Pan。amount [-1,1]。
+    /// Mod スロット (index [0,4))。source: 0=None,1=Lfo,2=Velocity。dest: 0=None,1=Pitch,2=Cutoff,3=Volume,4=Frame,5=Pan,6=Drive,7=Warp,8=Sync,9=FM。amount [-1,1]。
     func setModSlot(_ index: Int, source: Int, destination: Int, amount: Double) {
         kernel.setModSlot(Int32(index), source: Int32(source), destination: Int32(destination), amount: amount)
+    }
+
+    /// Mod スロットの polarity (index [0,4))。-1=継承, 0=bipolar, 1=unipolar。
+    func setModSlotPolarity(_ index: Int, polarity: Int) {
+        kernel.setModSlotPolarity(Int32(index), polarity: Int32(polarity))
     }
 
     var numFrames: Int { Int(kernel.numFrames) }

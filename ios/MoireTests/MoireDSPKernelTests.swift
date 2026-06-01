@@ -284,6 +284,54 @@ final class MoireDSPKernelTests: XCTestCase {
         XCTAssertTrue(differs)
     }
 
+    func testModSlotPolarityChangesOutput() {
+        // グローバル polarity を bipolar 固定にしたまま、スロット polarity を bipolar/unipolar で
+        // 切り替えると出力が変わる (= 接続ごとの polarity がブリッジ越しに効く)。
+        func render(_ slotPolarity: Int) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setFilterCutoff(800.0)
+            kernel.setLfoRate(5.0)
+            kernel.setLfoPolarity(0)  // グローバル bipolar
+            kernel.setModSlot(0, source: 1, destination: 2, amount: 0.7)  // Lfo -> Cutoff
+            kernel.setModSlotPolarity(0, polarity: Int32(slotPolarity))
+            kernel.noteOn(midi: 69, velocity: 100)
+            return renderBlockLeft(kernel, frames: 2048)
+        }
+        let bipolar = render(0)
+        let unipolar = render(1)
+        var differs = false
+        for i in 0..<min(bipolar.count, unipolar.count) where abs(bipolar[i] - unipolar[i]) > 1e-4 {
+            differs = true
+            break
+        }
+        XCTAssertTrue(differs)
+    }
+
+    func testModSlotVelocitySourceChangesOutputWithVelocity() {
+        // source=Velocity(2) を Cutoff へ繋ぐと、noteOn の velocity 差で出力が変わる。
+        func render(_ velocity: Int) -> [Float] {
+            let kernel = MoireDSPKernel(sampleRate: 48000)
+            kernel.setGain(1.0)
+            kernel.setFilterType(0)  // LPF
+            kernel.setFilterCutoff(400.0)
+            kernel.setAttack(seconds: 0.002)
+            kernel.setSustain(level: 1.0)
+            kernel.setModSlot(0, source: 2, destination: 2, amount: 1.0)  // Velocity -> Cutoff
+            kernel.setModSlotPolarity(0, polarity: 1)  // unipolar
+            kernel.noteOn(midi: 48, velocity: UInt8(velocity))
+            return renderBlockLeft(kernel, frames: 4096)
+        }
+        let soft = render(30)
+        let hard = render(120)
+        var meanAbsDiff = 0.0
+        for i in 0..<min(soft.count, hard.count) {
+            meanAbsDiff += Double(abs(soft[i] - hard[i]))
+        }
+        meanAbsDiff /= Double(soft.count)
+        XCTAssertGreaterThan(meanAbsDiff, 0.01)
+    }
+
     func testNoteOffStopsOutput() {
         let kernel = MoireDSPKernel(sampleRate: 48000)
         kernel.setGain(1.0)
