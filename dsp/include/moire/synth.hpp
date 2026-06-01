@@ -70,7 +70,8 @@ class Synth {
     Volume = 3,
     FramePosition = 4,
     Pan = 5,
-    FilterDrive = 6
+    FilterDrive = 6,
+    OscWarp = 7
   };
 
   // LFO (main thread)
@@ -109,6 +110,10 @@ class Synth {
 
   void setOsc1FramePosition(double position) noexcept;
   void setOsc2FramePosition(double position) noexcept;
+
+  // 位相歪み (Phase Distortion)。[-1, 1]、0 = 歪みなし。
+  void setOsc1Warp(double warp) noexcept;
+  void setOsc2Warp(double warp) noexcept;
 
   // Observation (test 用)
   double osc1Detune() const noexcept;
@@ -172,6 +177,8 @@ class Synth {
   std::atomic<double> osc1_level_{1.0};
   std::atomic<double> osc2_level_{0.0};
   std::atomic<bool> osc2_enabled_{false};
+  std::atomic<double> osc1_warp_{0.0};
+  std::atomic<double> osc2_warp_{0.0};
 
   WavetableStore store_;
   double sample_rate_ = 48000.0;

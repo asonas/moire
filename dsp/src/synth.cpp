@@ -25,7 +25,7 @@ inline void apply_mod_destination(int dest, double mod, double num_frames_d, dou
                                   double oct_range, double& pitch_semitones_mod,
                                   double& cutoff_octaves_mod, double& vol_mod,
                                   double& frame_pos_offset, float& pan_shift,
-                                  double& drive_mod) noexcept {
+                                  double& drive_mod, double& warp_mod) noexcept {
   switch (dest) {
     case 1: pitch_semitones_mod += mod * pitch_range; break;
     case 2: cutoff_octaves_mod += mod * oct_range; break;
@@ -33,6 +33,7 @@ inline void apply_mod_destination(int dest, double mod, double num_frames_d, dou
     case 4: frame_pos_offset += mod * num_frames_d; break;
     case 5: pan_shift += static_cast<float>(mod); break;
     case 6: drive_mod += mod; break;
+    case 7: warp_mod += mod; break;
     default: break;
   }
 }
@@ -100,6 +101,18 @@ void Synth::setOsc1FramePosition(double position) noexcept {
 
 void Synth::setOsc2FramePosition(double position) noexcept {
   for (auto& slot : voices_) slot.voice2.setFramePosition(position);
+}
+
+void Synth::setOsc1Warp(double warp) noexcept {
+  const double clamped = std::clamp(warp, -1.0, 1.0);
+  osc1_warp_.store(clamped, std::memory_order_relaxed);
+  for (auto& slot : voices_) slot.voice.setPhaseWarp(warp);
+}
+
+void Synth::setOsc2Warp(double warp) noexcept {
+  const double clamped = std::clamp(warp, -1.0, 1.0);
+  osc2_warp_.store(clamped, std::memory_order_relaxed);
+  for (auto& slot : voices_) slot.voice2.setPhaseWarp(warp);
 }
 
 double Synth::osc1Detune() const noexcept { return osc1_detune_semitones_.load(std::memory_order_relaxed); }
@@ -428,6 +441,8 @@ std::size_t Synth::activeVoiceCount() const noexcept {
 void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noexcept {
   const double base_cutoff = base_filter_cutoff_hz_.load(std::memory_order_relaxed);
   const double base_drive = base_filter_drive_.load(std::memory_order_relaxed);
+  const double base_osc1_warp = osc1_warp_.load(std::memory_order_relaxed);
+  const double base_osc2_warp = osc2_warp_.load(std::memory_order_relaxed);
   const double filter_env_depth_val = filter_env_depth_.load(std::memory_order_relaxed);
   const double lfo_depth = lfo_depth_.load(std::memory_order_relaxed);
   const LfoDestination lfo_dest = lfo_destination_.load(std::memory_order_relaxed);
@@ -477,10 +492,11 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
     double frame_pos_offset = 0.0;
     float pan_shift = 0.0f;
     double drive_mod = 0.0;
+    double warp_mod = 0.0;
 
     apply_mod_destination(static_cast<int>(lfo_dest), lfo_mod, num_frames_d, kPitchSemitoneRange,
                           kOctaveRange, pitch_semitones_mod, cutoff_octaves_mod, vol_mod,
-                          frame_pos_offset, pan_shift, drive_mod);
+                          frame_pos_offset, pan_shift, drive_mod, warp_mod);
 
     // mod スロット: source=Lfo の寄与 (lfo_value * amount) を各宛先へ加算する。
     for (std::size_t s = 0; s < kModSlots; ++s) {
@@ -488,10 +504,12 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
       const double sv = static_cast<double>(lfo_value) * mod_amt[s];
       apply_mod_destination(mod_dst[s], sv, num_frames_d, kPitchSemitoneRange, kOctaveRange,
                             pitch_semitones_mod, cutoff_octaves_mod, vol_mod, frame_pos_offset,
-                            pan_shift, drive_mod);
+                            pan_shift, drive_mod, warp_mod);
     }
 
     const double modulated_drive = std::clamp(base_drive + drive_mod, 0.0, 1.0);
+    // OscWarp mod は osc1 (PD リード) に適用。osc2 は base のみ。
+    const double modulated_osc1_warp = std::clamp(base_osc1_warp + warp_mod, -1.0, 1.0);
 
     const double lfo_pitch_factor = std::pow(2.0, pitch_semitones_mod / 12.0);
     const float vol_factor = static_cast<float>(1.0 + vol_mod * 0.5);
@@ -509,11 +527,13 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
       const float env_level = slot.envelope.tick();
       const float filter_env_level = slot.filter_env.tick();
 
-      const float sample1 = slot.voice.processSample(store_, osc1_pitch_factor, frame_pos_offset);
+      const float sample1 =
+          slot.voice.processSample(store_, osc1_pitch_factor, frame_pos_offset, modulated_osc1_warp);
       osc1_sum += sample1 * static_cast<float>(osc1_level) * slot.cluster_gain;
       float mixed = sample1 * static_cast<float>(osc1_level);
       if (osc2_enabled) {
-        const float sample2 = slot.voice2.processSample(store_, osc2_pitch_factor, frame_pos_offset);
+        const float sample2 =
+            slot.voice2.processSample(store_, osc2_pitch_factor, frame_pos_offset, base_osc2_warp);
         osc2_sum += sample2 * static_cast<float>(osc2_level) * slot.cluster_gain;
         mixed += sample2 * static_cast<float>(osc2_level);
       }
