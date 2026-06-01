@@ -103,6 +103,11 @@ class Synth {
   static constexpr std::size_t kModSlots = 4;
   void setModSlot(int index, int source, int destination, double amount) noexcept;
 
+  // 接続(スロット)ごとの polarity (main thread)。
+  // polarity: -1=グローバル polarity を継承 (既定), 0=bipolar, 1=unipolar。
+  // 単一 LFO dest 経路はこの設定の影響を受けず、従来どおり setLfoPolarity に従う。
+  void setModSlotPolarity(int index, int polarity) noexcept;
+
   // Multi-oscillator (main thread)。
   void setOsc1Detune(double semitones) noexcept;
   void setOsc2Detune(double semitones) noexcept;
@@ -212,8 +217,9 @@ class Synth {
   std::atomic<double> lfo_free_rate_hz_{1.0};
   std::atomic<int> lfo_polarity_{0};  // 0=bipolar, 1=unipolar
   std::atomic<int> mod_source_[kModSlots]{};   // 0=None, 1=Lfo
-  std::atomic<int> mod_dest_[kModSlots]{};     // 0..5 (LfoDestination と同じ並び)
+  std::atomic<int> mod_dest_[kModSlots]{};     // 0..9 (LfoDestination と同じ並び)
   std::atomic<double> mod_amount_[kModSlots]{};
+  std::atomic<int> mod_polarity_[kModSlots]{};  // -1=継承, 0=bipolar, 1=unipolar。ctor で -1 初期化。
   Distortion distortion_;
   std::atomic<int> dist_mode_{0};
   std::atomic<double> dist_drive_{0.0};

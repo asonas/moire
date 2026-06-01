@@ -445,6 +445,88 @@ TEST_CASE("Synth: all mod slots None leaves output unchanged") {
   }
 }
 
+TEST_CASE("Synth: per-slot polarity is consulted independently of global polarity") {
+  // グローバル polarity を bipolar 固定にしたまま、スロット0 の polarity を
+  // bipolar / unipolar で切り替えると出力が変わる (= 接続ごとの polarity が効く)。
+  auto render = [](int slotPolarity) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterCutoff(800.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoPolarity(0);             // グローバルは bipolar 固定
+    synth.setModSlot(0, 1, 2, 0.7);      // Lfo -> Cutoff
+    synth.setModSlotPolarity(0, slotPolarity);
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto slotBipolar = render(0);
+  const auto slotUnipolar = render(1);
+  bool differs = false;
+  for (std::size_t i = 0; i < slotBipolar.size(); ++i) {
+    if (std::abs(slotBipolar[i] - slotUnipolar[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
+TEST_CASE("Synth: a slot with default polarity inherits the global polarity") {
+  // polarity 未指定(継承)のスロットは、グローバル polarity を明示指定した場合と一致する。
+  auto render = [](bool explicitUnipolar) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterCutoff(800.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoPolarity(1);             // グローバルは unipolar
+    synth.setModSlot(0, 1, 2, 0.7);      // Lfo -> Cutoff
+    if (explicitUnipolar) synth.setModSlotPolarity(0, 1);  // 明示 unipolar
+    // explicitUnipolar=false のときは setModSlotPolarity を呼ばず継承(-1)のまま。
+    synth.noteOn(69, 100);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto inherited = render(false);
+  const auto explicitPol = render(true);
+  for (std::size_t i = 0; i < inherited.size(); ++i) {
+    CHECK(inherited[i] == doctest::Approx(explicitPol[i]).epsilon(1e-6));
+  }
+}
+
+TEST_CASE("Synth: each slot resolves its own polarity independently") {
+  // slot0 を unipolar 固定にしたうえで slot1 の polarity を変えると出力が変わる。
+  // (= スロットごとに自分の polarity を参照しており、slot0 の値を共有していない)
+  auto render = [](int slot1Polarity) {
+    moire::Synth synth;
+    synth.setSampleRate(48000.0);
+    auto sine = moire::generate_sine_table(moire::kFrameSize);
+    synth.loadWavetable(sine, 1);
+    synth.setFilterType(0);  // LPF
+    synth.setFilterCutoff(15000.0);
+    synth.setLfoRate(5.0);
+    synth.setLfoPolarity(0);             // グローバル bipolar
+    synth.setModSlot(0, 1, 2, 0.7);      // slot0: Lfo -> Cutoff
+    synth.setModSlotPolarity(0, 1);      // slot0 は unipolar 固定
+    synth.setModSlot(1, 1, 6, 1.0);      // slot1: Lfo -> FilterDrive
+    synth.setModSlotPolarity(1, slot1Polarity);
+    synth.noteOn(69, 110);
+    std::vector<float> buf(2048, 0.0f), bufR(2048, 0.0f);
+    synth.renderFrames(2048, buf.data(), bufR.data());
+    return buf;
+  };
+  const auto slot1Bipolar = render(0);
+  const auto slot1Unipolar = render(1);
+  bool differs = false;
+  for (std::size_t i = 0; i < slot1Bipolar.size(); ++i) {
+    if (std::abs(slot1Bipolar[i] - slot1Unipolar[i]) > 1e-4f) { differs = true; break; }
+  }
+  CHECK(differs);
+}
+
 TEST_CASE("Synth: default has no active voice and outputs silence") {
   moire::Synth synth;
   synth.setSampleRate(48000.0);

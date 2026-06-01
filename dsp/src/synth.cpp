@@ -44,6 +44,7 @@ inline void apply_mod_destination(int dest, double mod, double num_frames_d, dou
 }  // namespace
 
 Synth::Synth() {
+  for (auto& p : mod_polarity_) p.store(-1, std::memory_order_relaxed);  // 既定: グローバル継承
   lfo_.setSampleRate(sample_rate_);
   for (auto& slot : voices_) {
     slot.voice.setSampleRate(sample_rate_);
@@ -216,6 +217,11 @@ void Synth::setModSlot(int index, int source, int destination, double amount) no
   mod_source_[index].store(source, std::memory_order_relaxed);
   mod_dest_[index].store(destination, std::memory_order_relaxed);
   mod_amount_[index].store(std::clamp(amount, -1.0, 1.0), std::memory_order_relaxed);
+}
+
+void Synth::setModSlotPolarity(int index, int polarity) noexcept {
+  if (index < 0 || index >= static_cast<int>(kModSlots)) return;
+  mod_polarity_[index].store(std::clamp(polarity, -1, 1), std::memory_order_relaxed);
 }
 
 void Synth::updateLfoRate() noexcept {
@@ -495,16 +501,20 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
   int mod_src[kModSlots];
   int mod_dst[kModSlots];
   double mod_amt[kModSlots];
+  bool mod_uni[kModSlots];  // スロットごとの実効 unipolar (継承は global を解決済み)
   bool pan_active = (lfo_dest == LfoDestination::Pan);
   for (std::size_t s = 0; s < kModSlots; ++s) {
     mod_src[s] = mod_source_[s].load(std::memory_order_relaxed);
     mod_dst[s] = mod_dest_[s].load(std::memory_order_relaxed);
     mod_amt[s] = mod_amount_[s].load(std::memory_order_relaxed);
+    const int pol = mod_polarity_[s].load(std::memory_order_relaxed);
+    mod_uni[s] = (pol == -1) ? lfo_unipolar : (pol == 1);
     if (mod_src[s] == 1 && mod_dst[s] == 5) pan_active = true;  // Lfo → Pan
   }
 
   for (std::uint32_t i = 0; i < frameCount; ++i) {
-    const float lfo_value = apply_lfo_polarity(lfo_.tick(), lfo_unipolar);
+    const float lfo_raw = lfo_.tick();  // [-1, 1]。スロットごとに polarity を変えるため生値を保持。
+    const float lfo_value = apply_lfo_polarity(lfo_raw, lfo_unipolar);  // 単一 dest 経路 (global polarity)
     const double lfo_mod = static_cast<double>(lfo_value) * lfo_depth;
 
     // 宛先別アキュムレータ。既存の単一 LFO dest と mod スロットの寄与を合算する。
@@ -522,10 +532,11 @@ void Synth::renderFrames(std::uint32_t frameCount, float* outL, float* outR) noe
                           kOctaveRange, pitch_semitones_mod, cutoff_octaves_mod, vol_mod,
                           frame_pos_offset, pan_shift, drive_mod, warp_mod, sync_mod, fm_mod);
 
-    // mod スロット: source=Lfo の寄与 (lfo_value * amount) を各宛先へ加算する。
+    // mod スロット: source=Lfo の寄与を各宛先へ加算する。polarity はスロットごとに解決済み。
     for (std::size_t s = 0; s < kModSlots; ++s) {
       if (mod_src[s] != 1) continue;  // 今は Lfo のみ
-      const double sv = static_cast<double>(lfo_value) * mod_amt[s];
+      const double slot_lfo = static_cast<double>(apply_lfo_polarity(lfo_raw, mod_uni[s]));
+      const double sv = slot_lfo * mod_amt[s];
       apply_mod_destination(mod_dst[s], sv, num_frames_d, kPitchSemitoneRange, kOctaveRange,
                             pitch_semitones_mod, cutoff_octaves_mod, vol_mod, frame_pos_offset,
                             pan_shift, drive_mod, warp_mod, sync_mod, fm_mod);
