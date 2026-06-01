@@ -43,6 +43,10 @@ struct ContentView: View {
     @State private var lfoSyncDivision: Int = 2  // 1/4
     @State private var lfoPolarity: Int = 0  // bipolar
     @State private var lfoCurvePreset: Int = 2  // Wobble2
+    @State private var lfoCurveModel = CurveEditorModel(
+        points: [CurvePoint(x: 0, y: 1), CurvePoint(x: 0.25, y: 0),
+                 CurvePoint(x: 0.5, y: 1), CurvePoint(x: 0.75, y: 0),
+                 CurvePoint(x: 1, y: 1)])
     @State private var lfo2Rate: Double = 1.0
     @State private var lfo2Waveform: Int = 0  // Sine
     @State private var lfo2SyncEnabled: Bool = false
@@ -131,6 +135,7 @@ struct ContentView: View {
                     lfoSyncDivision: $lfoSyncDivision,
                     lfoPolarity: $lfoPolarity,
                     lfoCurvePreset: $lfoCurvePreset,
+                    lfoCurveModel: $lfoCurveModel,
                     lfo2Rate: $lfo2Rate,
                     lfo2Waveform: $lfo2Waveform,
                     lfo2SyncEnabled: $lfo2SyncEnabled,
